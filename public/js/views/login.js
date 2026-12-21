@@ -277,6 +277,16 @@ async function openRegisterModal(turnstileSiteKey) {
     showToast("Gagal memuat daftar desa aktif.", "error");
   }
 
+  if (desaList.length === 0) {
+    openModal("Pendaftaran Belum Tersedia", `
+      <div class="alert alert-gold">
+        <i data-lucide="info"></i>
+        <div>Belum ada desa yang diaktifkan oleh Admin. Silakan hubungi Bidan Desa atau Admin setempat.</div>
+      </div>
+    `);
+    return;
+  }
+
   let turnstileToken = "";
 
   openModal("Pendaftaran Mandiri Warga / Ibu", `
@@ -308,8 +318,8 @@ async function openRegisterModal(turnstileSiteKey) {
         </select>
       </div>
       <div class="form-group">
-        <label>Posyandu Wilayah *</label>
-        <select name="posyandu_id" id="reg-posyandu-id" class="form-control" required>
+        <label>Posyandu Wilayah ${posyanduList.length > 0 ? "*" : "(opsional)"}</label>
+        <select name="posyandu_id" id="reg-posyandu-id" class="form-control" ${posyanduList.length > 0 ? "required" : ""}>
           <option value="">-- Pilih Posyandu --</option>
           ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
         </select>
@@ -367,6 +377,7 @@ async function openRegisterModal(turnstileSiteKey) {
   document.getElementById("reg-desa-id").addEventListener("change", async (e) => {
     const pRes = await apiFetch(`/api/master/posyandu?desa_id=${e.target.value}`);
     const pSel = document.getElementById("reg-posyandu-id");
+    pSel.required = (pRes.data || []).length > 0;
     pSel.innerHTML = `<option value="">-- Pilih Posyandu --</option>` +
       (pRes.data || []).map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
   });

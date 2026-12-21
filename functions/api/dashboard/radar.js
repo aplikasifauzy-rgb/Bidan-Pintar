@@ -8,31 +8,39 @@ export async function onRequestGet({ request, data, env }) {
 
   const url = new URL(request.url);
   const desaId = resolveTenantDesaId(data.session, url.searchParams.get("desa_id"));
+  const posyanduId = data.session.role === "kader_posyandu" ? Number(data.session.posyandu_id || 0) : 0;
   const today = todayISO();
   const plus7 = addDays(today, 7);
   const plus14 = addDays(today, 14);
 
-  const desaFilterIbu = desaId ? "AND i.desa_id = ?" : "";
-  const desaParam = desaId ? [desaId] : [];
+  const filters = [];
+  const scopeParams = [];
+  if (desaId) {
+    filters.push("i.desa_id = ?");
+    scopeParams.push(desaId);
+  }
+  if (posyanduId) {
+    filters.push("i.posyandu_id = ?");
+    scopeParams.push(posyanduId);
+  }
+  const scopeSql = filters.length ? `AND ${filters.join(" AND ")}` : "";
 
-  // Ringkasan KPI
   const kpiIbuHamil = await env.DB.prepare(
-    `SELECT COUNT(*) AS c FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.status_aktif = 1 AND i.status_aktif = 1 ${desaFilterIbu}`
-  ).bind(...desaParam).first();
+    `SELECT COUNT(*) AS c FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.status_aktif = 1 AND i.status_aktif = 1 ${scopeSql}`
+  ).bind(...scopeParams).first();
 
   const kpiRisti = await env.DB.prepare(
-    `SELECT COUNT(*) AS c FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?) ${desaFilterIbu}`
-  ).bind(plus14, ...desaParam).first();
+    `SELECT COUNT(*) AS c FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?) ${scopeSql}`
+  ).bind(plus14, ...scopeParams).first();
 
   const kpiVerif = await env.DB.prepare(
-    `SELECT COUNT(*) AS c FROM ibu i WHERE i.status_aktif = 1 AND i.status_verifikasi = 'menunggu' ${desaFilterIbu}`
-  ).bind(...desaParam).first();
+    `SELECT COUNT(*) AS c FROM ibu i WHERE i.status_aktif = 1 AND i.status_verifikasi = 'menunggu' ${scopeSql}`
+  ).bind(...scopeParams).first();
 
   const kpiBalita = await env.DB.prepare(
-    `SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a JOIN ibu i ON i.id = a.ibu_id WHERE a.status_aktif = 1 ${desaFilterIbu}`
-  ).bind(...desaParam).first();
+    `SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a JOIN ibu i ON i.id = a.ibu_id WHERE a.status_aktif = 1 ${scopeSql}`
+  ).bind(...scopeParams).first();
 
-  // ZONA MERAH 1: Ibu Risti & HPL <= 14 hari
   const ristiRows = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.rt, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
@@ -40,24 +48,22 @@ export async function onRequestGet({ request, data, env }) {
     FROM kehamilan k
     JOIN ibu i ON i.id = k.ibu_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
-    WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?) ${desaFilterIbu}
+    WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?) ${scopeSql}
     ORDER BY k.hpl ASC
     LIMIT 50
-  `).bind(plus14, ...desaParam).all();
+  `).bind(plus14, ...scopeParams).all();
 
-  // ZONA MERAH 2: Keluhan bahaya / baru dari warga
   const keluhanRows = await env.DB.prepare(`
     SELECT kw.*, i.nama_lengkap, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            p.nama_kader_pj, p.no_wa_kader
     FROM keluhan_warga kw
     JOIN ibu i ON i.id = kw.ibu_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
-    WHERE kw.status != 'selesai' ${desaFilterIbu}
+    WHERE kw.status != 'selesai' ${scopeSql}
     ORDER BY CASE kw.tingkat WHEN 'bahaya' THEN 1 WHEN 'sedang' THEN 2 ELSE 3 END, kw.created_at DESC
     LIMIT 30
-  `).bind(...desaParam).all();
+  `).bind(...scopeParams).all();
 
-  // ZONA KUNING 1: Jadwal kontrol kehamilan jatuh tempo minggu ini
   const kontrolRows = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.posyandu_id, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
@@ -66,12 +72,11 @@ export async function onRequestGet({ request, data, env }) {
     JOIN ibu i ON i.id = k.ibu_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE k.status_aktif = 1 AND i.status_aktif = 1
-      AND k.jadwal_kontrol_berikutnya IS NOT NULL AND k.jadwal_kontrol_berikutnya <= ? ${desaFilterIbu}
+      AND k.jadwal_kontrol_berikutnya IS NOT NULL AND k.jadwal_kontrol_berikutnya <= ? ${scopeSql}
     ORDER BY k.jadwal_kontrol_berikutnya ASC
     LIMIT 50
-  `).bind(plus7, ...desaParam).all();
+  `).bind(plus7, ...scopeParams).all();
 
-  // ZONA KUNING 2: Jadwal Nifas KF1-KF4 jatuh tempo minggu ini
   const nifasRows = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.posyandu_id, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
@@ -79,33 +84,16 @@ export async function onRequestGet({ request, data, env }) {
     FROM nifas n
     JOIN ibu i ON i.id = n.ibu_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
-    WHERE n.status_kunjungan = 'terjadwal' AND n.tgl_jadwal <= ? ${desaFilterIbu}
+    WHERE n.status_kunjungan = 'terjadwal' AND n.tgl_jadwal <= ? ${scopeSql}
     ORDER BY n.tgl_jadwal ASC
     LIMIT 50
-  `).bind(plus7, ...desaParam).all();
-
-  // ZONA KUNING 3: Jadwal Imunisasi jatuh tempo minggu ini
-  const imunRows = await env.DB.prepare(`
-    SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.posyandu_id, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
-           a.id AS anak_id, a.nama_anak, im.id AS imunisasi_id, im.tgl_jadwal AS tgl_jatuh_tempo,
-           ('Imunisasi ' || im.jenis_vaksin || ' (' || a.nama_anak || ')') AS jenis_jadwal
-    FROM imunisasi im
-    JOIN anak a ON a.id = im.anak_id
-    JOIN ibu i ON i.id = a.ibu_id
-    LEFT JOIN posyandu p ON p.id = i.posyandu_id
-    WHERE im.status = 'belum' AND im.tgl_jadwal <= ? ${desaFilterIbu}
-    ORDER BY im.tgl_jadwal ASC
-    LIMIT 50
-  `).bind(plus7, ...desaParam).all();
+  `).bind(plus7, ...scopeParams).all();
 
   const zonaKuning = [
     ...(kontrolRows.results || []),
     ...(nifasRows.results || []),
-    ...(imunRows.results || []),
   ].sort((a, b) => (a.tgl_jatuh_tempo || "").localeCompare(b.tgl_jatuh_tempo || ""));
 
-  // Rekap Titip Pesan per Kader (untuk warga bertipe kontak 'kader' yang jatuh tempo minggu ini)
   const titipMap = new Map();
   for (const item of zonaKuning) {
     if (item.tipe_kontak === "kader") {

@@ -22,20 +22,20 @@ export async function renderRadarView(container, user) {
   try {
     const data = await apiFetch("/api/dashboard/radar");
     const { kpi, zona_merah, zona_kuning, titip_pesan_kader } = data;
+    const canClinical = ["super_admin", "bidan_desa"].includes(user.role);
+    const canRegister = ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role);
 
     container.innerHTML = `
       <div class="toolbar">
         <div>
           <h2 style="margin:0; color:var(--navy);">Radar Prioritas Hari Ini</h2>
-          <small style="color:var(--text-muted);">${esc(user.nama_desa || "Kecamatan Beber")} • ${fmtDate(data.today)}</small>
+          <small style="color:var(--text-muted);">${esc(user.role === "kader_posyandu" ? (user.nama_posyandu || user.nama_desa || "Posyandu") : (user.nama_desa || "Semua Wilayah"))} • ${fmtDate(data.today)}</small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btn-radar-scan" class="btn btn-accent">
             <i data-lucide="qr-code"></i> Scan QR Buku KIA
           </button>
-          <button id="btn-radar-kilat" class="btn btn-primary">
-            <i data-lucide="zap"></i> Daftar Kilat
-          </button>
+          ${canRegister ? `<button id="btn-radar-kilat" class="btn btn-primary"><i data-lucide="zap"></i> Daftar Kilat</button>` : ""}
         </div>
       </div>
 
@@ -83,7 +83,7 @@ export async function renderRadarView(container, user) {
                   </div>
                   <div>${esc(k.isi_keluhan)}</div>
                   <div class="record-card-actions">
-                    <button class="btn btn-primary btn-sm btn-jawab-keluhan" data-id="${k.id}" data-nama="${esc(k.nama_lengkap)}">Tindak Lanjuti</button>
+                    ${canClinical ? `<button class="btn btn-primary btn-sm btn-jawab-keluhan" data-id="${k.id}" data-nama="${esc(k.nama_lengkap)}">Tindak Lanjuti</button>` : `<span class="badge badge-gold">Menunggu Bidan</span>`}
                     ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="message-circle"></i> WA</a>` : ""}
                   </div>
                 </div>
@@ -195,7 +195,8 @@ export async function renderRadarView(container, user) {
       });
     };
 
-    document.getElementById("btn-radar-kilat").onclick = () => {
+    const btnRadarKilat = document.getElementById("btn-radar-kilat");
+    if (btnRadarKilat) btnRadarKilat.onclick = () => {
       openDaftarKilatModal(user, () => renderRadarView(container, user));
     };
 
@@ -257,7 +258,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button id="btn-ibu-scan" class="btn btn-accent btn-sm"><i data-lucide="qr-code"></i> Scan QR</button>
         <button id="btn-ibu-print-qr" class="btn btn-outline btn-sm"><i data-lucide="printer"></i> Cetak Stiker QR (A4)</button>
-        <button id="btn-ibu-kilat" class="btn btn-primary btn-sm"><i data-lucide="zap"></i> Daftar Kilat</button>
+        ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-ibu-kilat" class="btn btn-primary btn-sm"><i data-lucide="zap"></i> Daftar Kilat</button>` : ""}
         <button id="btn-ibu-excel" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Unduh Excel</button>
       </div>
     </div>
@@ -329,10 +330,10 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                     <td><span class="badge badge-gold">${esc(r.tipe_kontak)}</span><br><small>${esc(r.no_wa || r.no_wa_kader || "-")}</small></td>
                     <td>
                       ${r.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Menunggu Verif</span>` : ""}
-                      ${r.is_risti ? `<span class="badge badge-red">RISTI</span>` : `<span class="badge badge-green">Aman</span>`}
+                      ${r.status_meninggal || r.status_kia === "meninggal" ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RISTI</span>` : `<span class="badge badge-green">Aman</span>`)}
                     </td>
                     <td>
-                      <button class="btn btn-primary btn-sm btn-open-detail" data-id="${r.id}">Detail / ANC</button>
+                      <button class="btn btn-primary btn-sm btn-open-detail" data-id="${r.id}">${["super_admin", "bidan_desa"].includes(user.role) ? "Detail / ANC" : "Detail / Pantau"}</button>
                     </td>
                   </tr>
                 `).join("")}
@@ -349,7 +350,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                     <strong>${esc(r.nama_lengkap)}</strong> <span class="badge badge-navy">${esc(r.kode_qr)}</span>
                     <div style="font-size:0.84rem; color:var(--text-muted);">${esc(r.dusun || "-")} • ${r.hpht ? `UK ${r.usia_kehamilan_minggu} mg (HPL ${fmtDate(r.hpl)})` : esc(r.status_kia)}</div>
                   </div>
-                  ${r.is_risti ? `<span class="badge badge-red">RISTI</span>` : `<span class="badge badge-green">Aman</span>`}
+                  ${r.status_meninggal || r.status_kia === "meninggal" ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RISTI</span>` : `<span class="badge badge-green">Aman</span>`)}
                 </div>
                 <div class="record-card-actions">
                   ${r.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Menunggu Verifikasi</span>` : ""}
@@ -388,7 +389,8 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
   document.getElementById("ibu-filter-verif").onchange = (e) => { state.status_verifikasi = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-risti").onchange = (e) => { state.risti = e.target.value; state.page = 1; loadList(); };
 
-  document.getElementById("btn-ibu-kilat").onclick = () => openDaftarKilatModal(user, loadList);
+  const btnIbuKilat = document.getElementById("btn-ibu-kilat");
+  if (btnIbuKilat) btnIbuKilat.onclick = () => openDaftarKilatModal(user, loadList);
   document.getElementById("btn-ibu-scan").onclick = () => {
     openQrScannerModal(async (kode) => {
       try {
@@ -415,7 +417,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       status_risti: r.is_risti ? "RISTI" : "Normal",
       faktor_risti: r.faktor_risti || "",
     }));
-    exportSingleSheetExcel("Kohort_Ibu_Hamil", user.nama_desa || "Beber", mapped, todayISO().slice(0, 7));
+    exportSingleSheetExcel("Kohort_Ibu_Hamil", user.nama_desa || "Semua_Desa", mapped, todayISO().slice(0, 7));
   };
 
   loadList();
@@ -488,7 +490,7 @@ export async function renderPersalinanNifasView(container, user) {
     refreshIcons();
 
     document.getElementById("btn-nifas-excel").onclick = () => {
-      exportSingleSheetExcel("Rekap_Persalinan_Nifas", user.nama_desa || "Beber", nifasList, todayISO().slice(0, 7));
+      exportSingleSheetExcel("Rekap_Persalinan_Nifas", user.nama_desa || "Semua_Desa", nifasList, todayISO().slice(0, 7));
     };
 
     container.querySelectorAll(".btn-catat-kf").forEach((b) => {
@@ -539,10 +541,19 @@ export async function renderPersalinanNifasView(container, user) {
 
 // D. MODAL DAFTAR KILAT BIDAN (Hanya 4 isian wajib agar antrean tidak macet)
 export async function openDaftarKilatModal(user, onSaved) {
+  let desaList = [];
   let posyanduList = [];
+  let selectedDesaId = user.desa_id || "";
   try {
-    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${user.desa_id || 2}`);
-    posyanduList = pRes.data || [];
+    if (user.role === "super_admin") {
+      const dRes = await apiFetch("/api/master/desa?aktif=1");
+      desaList = dRes.data || [];
+      if (desaList.length > 0) selectedDesaId = desaList[0].id;
+    }
+    if (selectedDesaId) {
+      const pRes = await apiFetch(`/api/master/posyandu?desa_id=${selectedDesaId}`);
+      posyanduList = pRes.data || [];
+    }
   } catch {}
 
   openModal(user.role === "kader_posyandu" ? "Bantu Pendaftaran Ibu Hamil (Kader)" : "Mode Daftar Kilat Bidan (4 Isian Wajib)", `
@@ -568,9 +579,16 @@ export async function openDaftarKilatModal(user, onSaved) {
         <input name="hpht" id="kilat-hpht" type="date" class="form-control" />
         <small id="kilat-hpl" style="color:var(--navy); font-weight:600;"></small>
       </div>
+      ${user.role === "super_admin" ? `
       <div class="form-group">
-        <label>Posyandu Wilayah (terhubung hingga Balita) *</label>
-        <select name="posyandu_id" class="form-control" required>
+        <label>Desa *</label>
+        <select name="desa_id" id="kilat-desa-id" class="form-control" required>
+          ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}
+        </select>
+      </div>` : ""}
+      <div class="form-group">
+        <label>Posyandu Wilayah ${posyanduList.length > 0 ? "*" : "(opsional)"}</label>
+        <select name="posyandu_id" id="kilat-posyandu-id" class="form-control" ${posyanduList.length > 0 ? "required" : ""}>
           <option value="">-- Pilih Posyandu --</option>
           ${posyanduList.map((p) => `<option value="${p.id}" ${Number(user.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
         </select>
@@ -597,6 +615,19 @@ export async function openDaftarKilatModal(user, onSaved) {
     </form>
   `);
 
+  const kilatDesaEl = document.getElementById("kilat-desa-id");
+  if (kilatDesaEl) {
+    kilatDesaEl.onchange = async () => {
+      try {
+        const pRes = await apiFetch(`/api/master/posyandu?desa_id=${kilatDesaEl.value}`);
+        const pSel = document.getElementById("kilat-posyandu-id");
+        const list = pRes.data || [];
+        pSel.required = list.length > 0;
+        pSel.innerHTML = `<option value="">-- Pilih Posyandu --</option>` +
+          list.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
+      } catch {}
+    };
+  }
   const hphtEl = document.getElementById("kilat-hpht");
   hphtEl.onchange = () => {
     const hpl = calcHPLClient(hphtEl.value);
@@ -624,6 +655,7 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
     const data = await apiFetch(`/api/ibu/${ibuId}`);
     const { ibu, kehamilan, anc, anak } = data;
     const hamilAktif = kehamilan.find((k) => Number(k.status_aktif) === 1);
+    const canManageIbu = ["super_admin", "bidan_desa"].includes(user.role);
 
     openModal(`Rekam KIA — Ibu ${ibu.nama_lengkap} (${ibu.kode_qr})`, `
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
@@ -633,9 +665,9 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           <span class="badge ${ibu.status_verifikasi === "terverifikasi" ? "badge-green" : "badge-red"}">${esc(ibu.status_verifikasi)}</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Verifikasi Sekarang</button>` : ""}
-          <button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>
-          ${!ibu.status_meninggal ? `<button id="btn-ibu-meninggal" class="btn btn-danger btn-sm">Catat Meninggal</button>` : `<span class="badge badge-red">Meninggal</span>`}
+          ${canManageIbu && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Verifikasi Sekarang</button>` : ""}
+          ${canManageIbu ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
+          ${ibu.status_meninggal ? `<span class="badge badge-red">Meninggal (${fmtDate(ibu.tgl_meninggal)})</span>` : (canManageIbu ? `<button id="btn-ibu-meninggal" class="btn btn-danger btn-sm">Catat Meninggal</button>` : "")}
         </div>
       </div>
 
@@ -657,10 +689,10 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
           ${user.role === "kader_posyandu" ? `
             <button id="btn-kader-lapor" class="btn btn-accent btn-sm"><i data-lucide="message-square-warning"></i> Laporkan Kondisi Ibu ke Bidan</button>
-          ` : `
+          ` : (canManageIbu ? `
             <button id="btn-toggle-anc" class="btn btn-primary btn-sm"><i data-lucide="stethoscope"></i> + Catat ANC</button>
             <button id="btn-toggle-persalinan" class="btn btn-accent btn-sm"><i data-lucide="sparkles"></i> Catat Persalinan (1-Klik)</button>
-          `}
+          ` : "")}
         </div>
 
         <form id="form-anc" class="form-grid cols-2 card hidden" style="background:var(--bg);">
@@ -749,7 +781,8 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
       };
     }
 
-    document.getElementById("btn-pindah-desa").onclick = async () => {
+    const btnPindah = document.getElementById("btn-pindah-desa");
+    if (btnPindah) btnPindah.onclick = async () => {
       const dRes = await apiFetch("/api/master/desa");
       const desaOpts = (dRes.data || []).map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("");
       openModal(`Pindah Domisili — Ibu ${ibu.nama_lengkap}`, `

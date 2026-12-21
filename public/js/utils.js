@@ -96,6 +96,12 @@ export function showToast(message, type = "info") {
   }, 3600);
 }
 
+let modalCloseHook = null;
+
+export function setModalCloseHook(fn) {
+  modalCloseHook = typeof fn === "function" ? fn : null;
+}
+
 export function openModal(title, htmlBody) {
   const backdrop = document.getElementById("modal-backdrop");
   document.getElementById("modal-title").textContent = title;
@@ -106,6 +112,11 @@ export function openModal(title, htmlBody) {
 }
 
 export function closeModal() {
+  if (modalCloseHook) {
+    const fn = modalCloseHook;
+    modalCloseHook = null;
+    try { fn(); } catch {}
+  }
   const backdrop = document.getElementById("modal-backdrop");
   backdrop.classList.add("hidden");
   backdrop.setAttribute("aria-hidden", "true");

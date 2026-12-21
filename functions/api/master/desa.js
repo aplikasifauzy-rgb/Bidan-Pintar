@@ -15,9 +15,56 @@ export async function onRequestGet({ request, data, env }) {
   }
 
   const res = await env.DB.prepare(
-    "SELECT id, kode_desa, nama_desa, aktif, nama_bidan_pj, no_wa_bidan, updated_at FROM desa ORDER BY nama_desa ASC"
+    "SELECT id, kode_desa, nama_desa, aktif, nama_bidan_pj, no_wa_bidan, updated_at FROM desa ORDER BY aktif DESC, nama_desa ASC"
   ).all();
   return jsonResponse({ data: res.results || [] });
+}
+
+export async function onRequestPost({ request, data, env }) {
+  const err = requireRoles(data.session, ["super_admin"]);
+  if (err) return err;
+
+  const body = await request.json().catch(() => null);
+  const nama_desa = String(body?.nama_desa || "").trim();
+  const kode_desa = String(body?.kode_desa || "").trim() || `DS-${Date.now().toString().slice(-6)}`;
+  const aktif = body?.aktif ? 1 : 0;
+
+  if (!nama_desa) {
+    return jsonResponse({ error: "Nama desa wajib diisi." }, 400);
+  }
+
+  const dup = await env.DB.prepare(
+    "SELECT id FROM desa WHERE LOWER(nama_desa) = LOWER(?) OR kode_desa = ?"
+  ).bind(nama_desa, kode_desa).first();
+  if (dup) {
+    return jsonResponse({ error: "Nama desa atau kode desa sudah terdaftar." }, 409);
+  }
+
+  const res = await env.DB.prepare(`
+    INSERT INTO desa (kode_desa, nama_desa, aktif, nama_bidan_pj, no_wa_bidan)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(
+    kode_desa,
+    nama_desa,
+    aktif,
+    body?.nama_bidan_pj ? String(body.nama_bidan_pj).trim() : null,
+    body?.no_wa_bidan ? String(body.no_wa_bidan).trim() : null
+  ).run();
+
+  const newDesaId = res.meta.last_row_id;
+  let generated = 0;
+  if (aktif === 1 && body?.generate_dummy) {
+    generated = await generateDummyForDesa(env.DB, newDesaId, todayISO(), data.session.id);
+  }
+
+  return jsonResponse({
+    ok: true,
+    id: newDesaId,
+    generated_dummy: generated,
+    message: generated > 0
+      ? `Desa ${nama_desa} berhasil ditambahkan & ${generated} data dummy latihan digenerate.`
+      : `Desa ${nama_desa} berhasil ditambahkan.`,
+  }, 201);
 }
 
 export async function onRequestPut({ request, data, env }) {

@@ -10,6 +10,8 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   let q = "";
   let filterPosId = initialPosyanduId ? String(initialPosyanduId) : "";
   const cacheKey = `balita_desa_${user.desa_id || "all"}_pos_${user.posyandu_id || "all"}`;
+  const canManageAnak = ["super_admin", "bidan_desa"].includes(user.role);
+  const canRegister = ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role);
 
   if (user.role !== "kader_posyandu") {
     try {
@@ -27,7 +29,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button id="btn-balita-scan" class="btn btn-accent btn-sm"><i data-lucide="qr-code"></i> Scan QR Ibu</button>
         <button id="btn-balita-sync" class="btn btn-outline btn-sm"><i data-lucide="refresh-cw"></i> Segarkan</button>
-        <button id="btn-balita-zero-hp" class="btn btn-primary btn-sm"><i data-lucide="user-plus"></i> Daftar Kilat</button>
+        ${canRegister ? `<button id="btn-balita-zero-hp" class="btn btn-primary btn-sm"><i data-lucide="user-plus"></i> Daftar Kilat</button>` : ""}
         <button id="btn-balita-excel" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Unduh Excel</button>
       </div>
     </div>
@@ -78,8 +80,8 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
                   : (is5Plus ? `<span class="badge badge-gold">&ge; 5 Tahun</span>` : `<span class="badge badge-green">Terpantau</span>`)}
               </div>
               <div class="record-card-actions">
-                ${!isDead ? `<button class="btn btn-outline btn-sm btn-anak-meninggal" data-id="${b.id}" data-nama="${esc(b.nama_anak)}">Catat Meninggal</button>` : ""}
-                ${is5Plus ? `<button class="btn btn-danger btn-sm btn-anak-hapus" data-id="${b.id}" data-nama="${esc(b.nama_anak)}" data-usia="${b.usia_bulan}">Hapus Data (&ge;5 Thn)</button>` : ""}
+                ${canManageAnak && !isDead ? `<button class="btn btn-outline btn-sm btn-anak-meninggal" data-id="${b.id}" data-nama="${esc(b.nama_anak)}">Catat Meninggal</button>` : ""}
+                ${canManageAnak && is5Plus ? `<button class="btn btn-danger btn-sm btn-anak-hapus" data-id="${b.id}" data-nama="${esc(b.nama_anak)}" data-usia="${b.usia_bulan}">Hapus Data (&ge;5 Thn)</button>` : ""}
               </div>
             </div>
           `;
@@ -160,7 +162,8 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   const posSel = document.getElementById("balita-filter-pos");
   if (posSel) posSel.onchange = (e) => { filterPosId = e.target.value; renderList(); };
   document.getElementById("btn-balita-sync").onclick = () => fetchAndCache(true);
-  document.getElementById("btn-balita-zero-hp").onclick = () => openDaftarKilatModal(user, () => fetchAndCache(true));
+  const btnZeroHp = document.getElementById("btn-balita-zero-hp");
+  if (btnZeroHp) btnZeroHp.onclick = () => openDaftarKilatModal(user, () => fetchAndCache(true));
   document.getElementById("btn-balita-scan").onclick = () => {
     openQrScannerModal((kode) => {
       document.getElementById("balita-search").value = kode;
@@ -169,7 +172,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
     });
   };
   document.getElementById("btn-balita-excel").onclick = () => {
-    exportSingleSheetExcel("Data_Bayi_Balita", user.nama_desa || "Beber", cachedList, todayISO().slice(0, 7));
+    exportSingleSheetExcel("Data_Bayi_Balita", user.nama_desa || "Semua_Desa", cachedList, todayISO().slice(0, 7));
   };
 
   fetchAndCache(false);

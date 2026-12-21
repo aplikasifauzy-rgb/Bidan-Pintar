@@ -94,7 +94,7 @@ function renderShell() {
             <strong>${esc(currentUser.nama_lengkap)}</strong>
             <span>${esc(roleLabel(currentUser.role))}</span>
           </div>
-          <button id="btn-logout-desktop" class="btn btn-outline btn-block" style="background:rgba(255,255,255,0.08); color:#fff; border-color:rgba(255,255,255,0.2);">
+          <button id="btn-logout-desktop" class="btn btn-sidebar-logout btn-block">
             <i data-lucide="log-out"></i> Keluar / Ganti Akun
           </button>
         </div>

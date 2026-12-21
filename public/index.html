@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F2540" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bidan Pintar" />
+  <title>BIDAN PINTAR — Pemantauan KIA Kecamatan Beber</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/css/app.css" />
+  <!-- Ikon Lucide, Chart.js (Grafik KMS Interaktif), SheetJS (Excel), QRCode & Scanner Kamera -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <!-- Cloudflare Turnstile (Anti-Spam Registrasi Mandiri Warga) -->
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+  <div id="sw-update-banner" class="sw-banner hidden" role="alert">
+    <span><i data-lucide="refresh-cw"></i> Versi baru tersedia — Ketuk untuk perbarui</span>
+    <button id="btn-sw-reload" class="btn btn-accent btn-sm">Perbarui</button>
+  </div>
+
+  <div id="offline-banner" class="offline-banner hidden" role="status">
+    <span id="offline-banner-text">Mode Offline aktif — input Posyandu disimpan sementara di HP.</span>
+    <button id="btn-sync-now" class="btn btn-accent btn-sm hidden">Sinkronkan</button>
+  </div>
+
+  <div id="app">
+    <div class="splash-screen">
+      <img src="/icons/icon-192.png" alt="Logo Bidan Pintar" class="splash-logo" />
+      <h1 class="splash-title">BIDAN PINTAR</h1>
+      <p class="splash-sub">Memuat sesi Anda...</p>
+    </div>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div id="modal-card" class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title" class="modal-title">Modal</h3>
+        <button id="modal-close" class="icon-btn" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="qr-print-area" class="qr-print-area"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

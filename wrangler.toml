@@ -1,0 +1,16 @@
+name = "bidan-pintar"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bidan-pintar-db"
+database_id = "GANTI_DENGAN_DATABASE_ID_CLOUDFLARE_D1_ANDA"
+
+[vars]
+APP_NAME = "BIDAN PINTAR"
+KECAMATAN = "Beber"
+KABUPATEN = "Cirebon"
+# Ganti dengan Secret Key Turnstile & JWT Secret melalui Cloudflare Pages Dashboard (Environment Variables / Secrets)
+TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+SESSION_DAYS = "30"

@@ -1,0 +1,373 @@
+import { apiFetch, saveLocalUser } from "../api.js";
+import { detectInstallEnvironment, onInstallPromptReady, triggerInstallPrompt } from "../pwa.js";
+import { calcHPLClient, closeModal, esc, openModal, refreshIcons, showToast } from "../utils.js";
+
+function renderInstallBanner() {
+  const env = detectInstallEnvironment();
+  if (env.type === "standalone" || env.type === "browser") return "";
+
+  if (env.type === "android-ready") {
+    return `
+      <div id="pwa-install-banner" class="alert alert-gold" style="align-items:center; justify-content:space-between;">
+        <div style="display:flex; gap:10px; align-items:center;">
+          <i data-lucide="smartphone"></i>
+          <div><strong>Aplikasi siap dipasang di HP ini</strong><br><small>Akses cepat dari layar utama seperti aplikasi asli.</small></div>
+        </div>
+        <button id="btn-install-pwa" class="btn btn-accent btn-sm">Pasang Sekarang</button>
+      </div>
+    `;
+  }
+  if (env.type === "inapp") {
+    return `
+      <div id="pwa-install-banner" class="alert alert-gold">
+        <i data-lucide="alert-triangle"></i>
+        <div><strong>Buka di Chrome</strong> (ketuk titik tiga kanan atas) agar bisa menginstal aplikasi <strong>BIDAN PINTAR</strong> di HP Anda.</div>
+      </div>
+    `;
+  }
+  if (env.type === "ios") {
+    return `
+      <div id="pwa-install-banner" class="alert alert-gold">
+        <i data-lucide="share"></i>
+        <div><strong>Pengguna iPhone/iPad:</strong> Ketuk ikon <strong>Bagikan (Share)</strong> di bawah lalu pilih <strong>Tambah ke Layar Utama</strong>.</div>
+      </div>
+    `;
+  }
+  return "";
+}
+
+export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, needsSuperadminSetup = false }) {
+  let activeTab = "warga";
+
+  if (needsSuperadminSetup) {
+    container.innerHTML = `
+      <div class="login-wrapper">
+        <div class="login-brand">
+          <img src="/icons/icon-192.png" alt="Logo Bidan Pintar" />
+          <h1>BIDAN PINTAR</h1>
+          <p>Setup Tahap Awal — Pembuatan Akun Super Admin</p>
+        </div>
+        <div class="login-card">
+          <div class="alert alert-gold">
+            <i data-lucide="shield-check"></i>
+            <div>Belum ada akun <strong>Super Admin</strong> di database. Buat akun Super Admin pertama Anda di sini (otomatis terkunci setelah dibuat).</div>
+          </div>
+          <form id="form-setup-sa" class="form-grid">
+            <div class="form-group">
+              <label>Nama Lengkap Super Admin *</label>
+              <input name="nama_lengkap" class="form-control" required placeholder="Contoh: Admin Kecamatan Beber" />
+            </div>
+            <div class="form-group">
+              <label>Username *</label>
+              <input name="username" class="form-control" required placeholder="Contoh: superadmin" />
+            </div>
+            <div class="form-group">
+              <label>No. HP / WhatsApp</label>
+              <input name="no_hp" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
+            </div>
+            <div class="form-group">
+              <label>Password (minimal 6 karakter) *</label>
+              <input name="password" type="password" minlength="6" class="form-control" required placeholder="Buat password aman" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">
+              <i data-lucide="rocket"></i> Buat Super Admin &amp; Mulai
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+    refreshIcons();
+    document.getElementById("form-setup-sa").onsubmit = async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      try {
+        const res = await apiFetch("/api/auth/setup-superadmin", { method: "POST", body });
+        saveLocalUser(res.user);
+        showToast(res.message, "success");
+        onLoginSuccess(res.user);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    };
+    return;
+  }
+
+  const draw = () => {
+    container.innerHTML = `
+      <div class="login-wrapper">
+        <div class="login-brand">
+          <img src="/icons/icon-192.png" alt="Logo Bidan Pintar" />
+          <h1>BIDAN PINTAR</h1>
+          <p>Pemantauan Kesehatan Ibu &amp; Anak (KIA)<br>Kecamatan Beber • Desa Percontohan Ciawigajah</p>
+        </div>
+
+        <div class="login-card">
+          <div id="install-banner-slot">${renderInstallBanner()}</div>
+
+          <div class="tabs" role="tablist">
+            <button id="tab-warga" class="tab-btn ${activeTab === "warga" ? "active" : ""}" type="button">
+              <i data-lucide="heart-handshake"></i> Warga / Ibu
+            </button>
+            <button id="tab-petugas" class="tab-btn ${activeTab === "petugas" ? "active" : ""}" type="button">
+              <i data-lucide="stethoscope"></i> Petugas
+            </button>
+          </div>
+
+          ${activeTab === "warga" ? `
+            <form id="form-login-warga" class="form-grid">
+              <div class="form-group">
+                <label for="warga-nik">NIK Ibu (16 Digit)</label>
+                <input id="warga-nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="Contoh: 3209124505960001" required />
+              </div>
+              <div class="form-group">
+                <label for="warga-tgl">Tanggal Lahir Ibu</label>
+                <input id="warga-tgl" type="date" class="form-control" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">
+                <i data-lucide="log-in"></i> Masuk Buku KIA Digital
+              </button>
+            </form>
+            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); text-align:center;">
+              <button id="btn-open-register" type="button" class="btn btn-accent btn-block">
+                <i data-lucide="user-plus"></i> Belum Terdaftar? Daftar Mandiri Sekarang
+              </button>
+              <small style="display:block; margin-top:8px; color:var(--text-muted);">
+                Bisa mendaftar sendiri atau membantu mendaftarkan keluarga/tetangga.
+              </small>
+            </div>
+          ` : `
+            <form id="form-login-petugas" class="form-grid">
+              <div class="form-group">
+                <label for="petugas-user">Username atau No. HP</label>
+                <input id="petugas-user" class="form-control" placeholder="bidanciawigajah / kadermelati1 / superadmin" required />
+              </div>
+              <div class="form-group">
+                <label for="petugas-pass">Password</label>
+                <input id="petugas-pass" type="password" class="form-control" placeholder="Masukkan password" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">
+                <i data-lucide="shield-check"></i> Masuk Portal Petugas
+              </button>
+            </form>
+            <div class="alert alert-gold" style="margin-top:14px; margin-bottom:0; font-size:0.82rem;">
+              <i data-lucide="info"></i>
+              <div>Sesi login tersimpan otomatis. Anda tidak perlu login ulang kecuali menekan tombol <strong>Keluar</strong>.</div>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+
+    refreshIcons();
+
+    document.getElementById("tab-warga").onclick = () => { activeTab = "warga"; draw(); };
+    document.getElementById("tab-petugas").onclick = () => { activeTab = "petugas"; draw(); };
+
+    const btnInstall = document.getElementById("btn-install-pwa");
+    if (btnInstall) {
+      btnInstall.onclick = async () => {
+        const accepted = await triggerInstallPrompt();
+        if (accepted) {
+          showToast("Aplikasi sedang dipasang di layar utama HP Anda.", "success");
+          document.getElementById("install-banner-slot").innerHTML = "";
+        }
+      };
+    }
+
+    if (activeTab === "warga") {
+      document.getElementById("form-login-warga").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button[type=submit]");
+        btn.disabled = true;
+        try {
+          const nik = document.getElementById("warga-nik").value.trim();
+          const tgl_lahir = document.getElementById("warga-tgl").value;
+          const res = await apiFetch("/api/auth/login-warga", { method: "POST", body: { nik, tgl_lahir } });
+          saveLocalUser(res.user);
+          showToast(`Selamat datang, Ibu ${res.user.nama_lengkap}!`, "success");
+          onLoginSuccess(res.user);
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      document.getElementById("btn-open-register").onclick = () => openRegisterModal(turnstileSiteKey);
+    } else {
+      document.getElementById("form-login-petugas").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button[type=submit]");
+        btn.disabled = true;
+        try {
+          const username = document.getElementById("petugas-user").value.trim();
+          const password = document.getElementById("petugas-pass").value;
+          const res = await apiFetch("/api/auth/login-petugas", { method: "POST", body: { username, password } });
+          saveLocalUser(res.user);
+          showToast(`Selamat datang, ${res.user.nama_lengkap}!`, "success");
+          onLoginSuccess(res.user);
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    }
+  };
+
+  onInstallPromptReady(() => {
+    const slot = document.getElementById("install-banner-slot");
+    if (slot) {
+      slot.innerHTML = renderInstallBanner();
+      refreshIcons();
+      const btnInstall = document.getElementById("btn-install-pwa");
+      if (btnInstall) btnInstall.onclick = () => triggerInstallPrompt();
+    }
+  });
+
+  draw();
+}
+
+async function openRegisterModal(turnstileSiteKey) {
+  let desaList = [];
+  let posyanduList = [];
+  try {
+    const dRes = await apiFetch("/api/master/desa?aktif=1");
+    desaList = dRes.data || [];
+    if (desaList.length > 0) {
+      const pRes = await apiFetch(`/api/master/posyandu?desa_id=${desaList[0].id}`);
+      posyanduList = pRes.data || [];
+    }
+  } catch {
+    showToast("Gagal memuat daftar desa aktif.", "error");
+  }
+
+  let turnstileToken = "";
+
+  openModal("Pendaftaran Mandiri Warga / Ibu", `
+    <div class="alert alert-gold">
+      <i data-lucide="shield-alert"></i>
+      <div>Data pendaftaran akan masuk ke antrean <strong>Menunggu Verifikasi Bidan Desa</strong> dan otomatis terhubung ke Posyandu pilihan Anda.</div>
+    </div>
+    <form id="form-register-warga" class="form-grid cols-2">
+      <div class="form-group">
+        <label>NIK Ibu (16 Digit) *</label>
+        <input name="nik" class="form-control" inputmode="numeric" minlength="16" maxlength="16" required placeholder="320912..." />
+      </div>
+      <div class="form-group">
+        <label>Nama Lengkap Ibu *</label>
+        <input name="nama_lengkap" class="form-control" required placeholder="Sesuai KTP" />
+      </div>
+      <div class="form-group">
+        <label>Tanggal Lahir *</label>
+        <input name="tgl_lahir" type="date" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Nama Suami</label>
+        <input name="nama_suami" class="form-control" placeholder="Nama lengkap suami" />
+      </div>
+      <div class="form-group">
+        <label>Desa *</label>
+        <select name="desa_id" id="reg-desa-id" class="form-control" required>
+          ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Posyandu Wilayah *</label>
+        <select name="posyandu_id" id="reg-posyandu-id" class="form-control" required>
+          <option value="">-- Pilih Posyandu --</option>
+          ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nama Dusun</label>
+        <input name="dusun" class="form-control" placeholder="Contoh: Dusun Manis" />
+      </div>
+      <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div><label>RT</label><input name="rt" class="form-control" placeholder="001" /></div>
+        <div><label>RW</label><input name="rw" class="form-control" placeholder="002" /></div>
+      </div>
+      <div class="form-group">
+        <label>Golongan Darah</label>
+        <select name="gol_darah" class="form-control">
+          <option>Belum Tahu</option><option>A</option><option>B</option><option>AB</option><option>O</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Kehamilan Ke-</label>
+        <input name="kehamilan_ke" type="number" min="1" value="1" class="form-control" />
+      </div>
+      <div class="form-group">
+        <label>HPHT (Hari Pertama Haid Terakhir)</label>
+        <input name="hpht" id="reg-hpht" type="date" class="form-control" />
+        <small id="reg-hpl-preview" style="color:var(--navy); font-weight:600;"></small>
+      </div>
+      <div class="form-group">
+        <label>Tipe Kontak WhatsApp</label>
+        <select name="tipe_kontak" id="reg-tipe-kontak" class="form-control">
+          <option value="pribadi">HP Pribadi Ibu</option>
+          <option value="keluarga">HP Keluarga / Suami</option>
+          <option value="kader">Tidak Punya HP (Titip Kader)</option>
+        </select>
+      </div>
+      <div class="form-group" id="reg-wa-group">
+        <label>No. WhatsApp</label>
+        <input name="no_wa" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
+      </div>
+      <div class="form-group hidden" id="reg-pemilik-group">
+        <label>Nama Pemilik WA (Suami/Keluarga)</label>
+        <input name="nama_pemilik_wa" class="form-control" placeholder="Contoh: Ahmad (Suami)" />
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Riwayat Alergi / Penyakit (jika ada)</label>
+        <input name="riwayat_penyakit" class="form-control" placeholder="Contoh: Asma, Hipertensi, Alergi obat tertentu" />
+      </div>
+      <div style="grid-column: 1 / -1;" id="turnstile-widget-box"></div>
+      <div style="grid-column: 1 / -1;">
+        <button type="submit" class="btn btn-primary btn-block">Kirim Pendaftaran</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById("reg-desa-id").addEventListener("change", async (e) => {
+    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${e.target.value}`);
+    const pSel = document.getElementById("reg-posyandu-id");
+    pSel.innerHTML = `<option value="">-- Pilih Posyandu --</option>` +
+      (pRes.data || []).map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
+  });
+
+  const hphtInput = document.getElementById("reg-hpht");
+  hphtInput.addEventListener("change", () => {
+    const hpl = calcHPLClient(hphtInput.value);
+    document.getElementById("reg-hpl-preview").textContent = hpl ? `Estimasi HPL: ${hpl}` : "";
+  });
+
+  const tipeSel = document.getElementById("reg-tipe-kontak");
+  tipeSel.addEventListener("change", () => {
+    document.getElementById("reg-wa-group").classList.toggle("hidden", tipeSel.value === "kader");
+    document.getElementById("reg-pemilik-group").classList.toggle("hidden", tipeSel.value !== "keluarga");
+  });
+
+  if (window.turnstile && turnstileSiteKey) {
+    try {
+      window.turnstile.render("#turnstile-widget-box", {
+        sitekey: turnstileSiteKey,
+        callback: (token) => { turnstileToken = token; },
+      });
+    } catch {}
+  }
+
+  document.getElementById("form-register-warga").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const payload = Object.fromEntries(fd.entries());
+    payload.turnstile_token = turnstileToken;
+    try {
+      const res = await apiFetch("/api/auth/register-warga", { method: "POST", body: payload });
+      showToast(res.message, "success");
+      closeModal();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+}

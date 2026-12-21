@@ -1,0 +1,63 @@
+const CACHE_NAME = "bidan-pintar-v2.0.0";
+const STATIC_ASSETS = [
+  "/",
+  "/index.html",
+  "/manifest.json",
+  "/css/app.css",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/js/api.js",
+  "/js/pwa.js",
+  "/js/utils.js",
+  "/js/qr.js",
+  "/js/kms.js",
+  "/js/excel.js",
+  "/js/app.js",
+  "/js/views/login.js",
+  "/js/views/warga.js",
+  "/js/views/posyandu.js",
+  "/js/views/bidan.js",
+  "/js/views/balita.js",
+  "/js/views/laporan.js",
+  "/js/views/admin.js"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (url.pathname.startsWith("/api/")) return;
+
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && req.method === "GET") {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match("/index.html")))
+    );
+  }
+});

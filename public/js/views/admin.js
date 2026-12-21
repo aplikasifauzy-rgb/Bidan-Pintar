@@ -1,0 +1,278 @@
+import { apiFetch } from "../api.js";
+import { closeModal, esc, fmtDate, openModal, refreshIcons, showToast } from "../utils.js";
+
+export async function renderKoordinatorView(container) {
+  container.innerHTML = `<div class="card">Memuat Rekap 10 Desa Kecamatan Beber...</div>`;
+  try {
+    const data = await apiFetch("/api/dashboard/koordinator");
+    const desa = data.rekap_desa || [];
+    const risti = data.daftar_risti || [];
+
+    const totHamil = desa.reduce((s, d) => s + Number(d.ibu_hamil_aktif || 0), 0);
+    const totRisti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
+    const totBalita = desa.reduce((s, d) => s + Number(d.balita_aktif || 0), 0);
+    const totAlert = desa.reduce((s, d) => s + Number(d.balita_alert_gizi || 0), 0);
+
+    container.innerHTML = `
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0; color:var(--navy);">Dashboard Bidan Koordinator — Puskesmas Beber</h2>
+          <small style="color:var(--text-muted);">Pemantauan lintas 10 desa Kecamatan Beber</small>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${desa.filter((d) => d.aktif).length}/10</div><div class="kpi-label">Desa Aktif</div></div></div>
+        <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="users"></i></div><div><div class="kpi-value">${totHamil}</div><div class="kpi-label">Ibu Hamil Aktif</div></div></div>
+        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totRisti}</div><div class="kpi-label">Ibu Risti Kec.</div></div></div>
+        <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Balita (${totAlert} Alert)</div></div></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="building-2"></i></span> Rekap 10 Desa Kecamatan Beber</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita (Alert)</th></tr>
+            </thead>
+            <tbody>
+              ${desa.map((d) => `
+                <tr>
+                  <td><strong>${esc(d.nama_desa)}</strong></td>
+                  <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "Aktif" : "Siap Aktifkan"}</span></td>
+                  <td>${esc(d.nama_bidan_pj || "-")}</td>
+                  <td>${d.ibu_hamil_aktif}</td>
+                  <td>${d.ibu_risti > 0 ? `<span class="badge badge-red">${d.ibu_risti}</span>` : "0"}</td>
+                  <td>${d.total_persalinan}</td>
+                  <td>${d.balita_aktif} ${d.balita_alert_gizi > 0 ? `<span class="badge badge-red">${d.balita_alert_gizi} Alert</span>` : ""}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Risti) Se-Kecamatan (${risti.length})</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Desa</th><th>Ibu &amp; Kode QR</th><th>HPL</th><th>Faktor Risiko</th></tr></thead>
+            <tbody>
+              ${risti.map((r) => `
+                <tr>
+                  <td><strong>${esc(r.nama_desa)}</strong><br><small>${esc(r.dusun || "-")}</small></td>
+                  <td>${esc(r.nama_lengkap)} (${esc(r.kode_qr)})</td>
+                  <td>${fmtDate(r.hpl)}</td>
+                  <td style="color:var(--red); font-weight:600;">${esc(r.faktor_risti || "HPL <= 14 hari")}</td>
+                </tr>
+              `).join("") || `<tr><td colspan="4" style="text-align:center;">Tidak ada ibu Risti saat ini.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    refreshIcons();
+  } catch (err) {
+    container.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+  }
+}
+
+export async function renderSuperAdminView(container) {
+  container.innerHTML = `<div class="card">Memuat Master Multi-Tenant...</div>`;
+  try {
+    const [desaRes, posRes, userRes, dummyRes] = await Promise.all([
+      apiFetch("/api/master/desa"),
+      apiFetch("/api/master/posyandu"),
+      apiFetch("/api/master/users"),
+      apiFetch("/api/master/dummy"),
+    ]);
+    const desaList = desaRes.data || [];
+    const posList = posRes.data || [];
+    const users = userRes.data || [];
+
+    container.innerHTML = `
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0; color:var(--navy);">Master Multi-Tenant — Super Admin</h2>
+          <small style="color:var(--text-muted);">Aktifkan/nonaktifkan 10 desa Kecamatan Beber tanpa ubah kode, kelola Posyandu &amp; Akun Petugas</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-add-posyandu" class="btn btn-outline btn-sm">+ Tambah Posyandu</button>
+          <button id="btn-add-user" class="btn btn-primary btn-sm">+ Tambah Petugas</button>
+        </div>
+      </div>
+
+      ${dummyRes.ibu_dummy > 0 ? `
+      <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h3 class="card-title"><span class="icon-badge red"><i data-lucide="trash-2"></i></span> Pembersihan Data Dummy Simulasi</h3>
+          <button id="btn-clear-dummy" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i> Bersihkan ${dummyRes.ibu_dummy} Data Dummy</button>
+        </div>
+        <div style="font-size:0.88rem; color:var(--navy);">
+          Data Dummy Aktif: <strong>${dummyRes.ibu_dummy} Ibu</strong> &amp; <strong>${dummyRes.anak_dummy} Balita</strong> •
+          Data Warga Asli (Aman): <strong>${dummyRes.ibu_asli} Ibu</strong>.
+          <br><small>Setelah dibersihkan, panel ini otomatis menghilang agar tidak menjadi pajangan di mode produksi.</small>
+        </div>
+      </div>
+      ` : ""}
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="toggle-right"></i></span> Master 10 Desa Kecamatan Beber</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Kode</th><th>Nama Desa</th><th>Bidan PJ</th><th>Status Operasional</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${desaList.map((d) => `
+                <tr>
+                  <td>${esc(d.kode_desa)}</td>
+                  <td><strong>${esc(d.nama_desa)}</strong></td>
+                  <td>${esc(d.nama_bidan_pj || "-")}<br><small>${esc(d.no_wa_bidan || "-")}</small></td>
+                  <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "AKTIF" : "NON-AKTIF"}</span></td>
+                  <td>
+                    <button class="btn btn-sm ${d.aktif ? "btn-outline" : "btn-primary"} btn-toggle-desa"
+                      data-id="${d.id}" data-next="${d.aktif ? 0 : 1}">
+                      ${d.aktif ? "Nonaktifkan" : "Aktifkan Desa"}
+                    </button>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="map-pin"></i></span> Master Posyandu (${posList.length})</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Desa</th><th>Posyandu</th><th>Dusun</th><th>Kader PJ &amp; WA</th></tr></thead>
+            <tbody>
+              ${posList.map((p) => `
+                <tr>
+                  <td>${esc(p.nama_desa)}</td>
+                  <td><strong>${esc(p.nama_posyandu)}</strong></td>
+                  <td>${esc(p.dusun)}</td>
+                  <td>${esc(p.nama_kader_pj || "-")} (${esc(p.no_wa_kader || "-")})</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge green"><i data-lucide="shield"></i></span> Akun Petugas (${users.length})</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Wilayah</th></tr></thead>
+            <tbody>
+              ${users.map((u) => `
+                <tr>
+                  <td><strong>${esc(u.username)}</strong><br><small>${esc(u.no_hp || "-")}</small></td>
+                  <td>${esc(u.nama_lengkap)}</td>
+                  <td><span class="badge badge-navy">${esc(u.role)}</span></td>
+                  <td>${esc(u.nama_desa || "Kecamatan")} ${u.nama_posyandu ? `• ${esc(u.nama_posyandu)}` : ""}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    refreshIcons();
+
+    const btnClearDummy = document.getElementById("btn-clear-dummy");
+    if (btnClearDummy) {
+      btnClearDummy.onclick = () => {
+        openModal("Konfirmasi Bersihkan Data Dummy", `
+          <div class="alert alert-red">
+            <i data-lucide="alert-triangle"></i>
+            <div>Anda akan menghapus permanen <strong>${dummyRes.ibu_dummy} data warga dummy</strong> beserta seluruh riwayat ANC, persalinan, nifas, balita, dan penimbangan KMS simulasi. Data warga asli &amp; master tetap aman.</div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button id="btn-cancel-clear" class="btn btn-outline">Batal</button>
+            <button id="btn-confirm-clear" class="btn btn-danger">Ya, Bersihkan Sekarang</button>
+          </div>
+        `);
+        document.getElementById("btn-cancel-clear").onclick = closeModal;
+        document.getElementById("btn-confirm-clear").onclick = async () => {
+          try {
+            const res = await apiFetch("/api/master/dummy", { method: "POST", body: { action: "clear" } });
+            showToast(res.message, "success");
+            closeModal();
+            renderSuperAdminView(container);
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    }
+
+    container.querySelectorAll(".btn-toggle-desa").forEach((b) => {
+      b.onclick = async () => {
+        try {
+          const res = await apiFetch("/api/master/desa", {
+            method: "PUT",
+            body: { id: Number(b.dataset.id), aktif: Number(b.dataset.next), generate_dummy: Number(b.dataset.next) === 1 },
+          });
+          showToast(res.message || "Status desa diperbarui.", "success");
+          renderSuperAdminView(container);
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    });
+
+    document.getElementById("btn-add-posyandu").onclick = () => {
+      openModal("Tambah Master Posyandu", `
+        <form id="form-add-pos" class="form-grid">
+          <div class="form-group"><label>Desa *</label><select name="desa_id" class="form-control">${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}</select></div>
+          <div class="form-group"><label>Nama Posyandu *</label><input name="nama_posyandu" class="form-control" required placeholder="Posyandu Melati 5" /></div>
+          <div class="form-group"><label>Dusun *</label><input name="dusun" class="form-control" required placeholder="Dusun Kliwon" /></div>
+          <div class="form-group"><label>Nama Kader PJ</label><input name="nama_kader_pj" class="form-control" /></div>
+          <div class="form-group"><label>No. WA Kader</label><input name="no_wa_kader" class="form-control" placeholder="08..." /></div>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Posyandu</button>
+        </form>
+      `);
+      document.getElementById("form-add-pos").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch("/api/master/posyandu", { method: "POST", body: Object.fromEntries(new FormData(e.target).entries()) });
+          showToast("Posyandu ditambahkan.", "success");
+          closeModal();
+          renderSuperAdminView(container);
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    };
+
+    document.getElementById("btn-add-user").onclick = () => {
+      openModal("Tambah Akun Petugas Baru", `
+        <form id="form-add-usr" class="form-grid cols-2">
+          <div class="form-group"><label>Username *</label><input name="username" class="form-control" required /></div>
+          <div class="form-group"><label>Password *</label><input name="password" type="password" class="form-control" required /></div>
+          <div class="form-group"><label>Nama Lengkap *</label><input name="nama_lengkap" class="form-control" required /></div>
+          <div class="form-group"><label>No. HP</label><input name="no_hp" class="form-control" /></div>
+          <div class="form-group">
+            <label>Peran *</label>
+            <select name="role" class="form-control">
+              <option value="bidan_desa">Bidan Desa</option>
+              <option value="kader_posyandu">Kader Posyandu</option>
+              <option value="bidan_koordinator">Bidan Koordinator</option>
+              <option value="super_admin">Super Admin</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Desa (untuk Bidan/Kader)</label><select name="desa_id" class="form-control"><option value="">-- Kecamatan --</option>${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}</select></div>
+          <div class="form-group" style="grid-column:1 / -1;"><label>Posyandu (khusus Kader)</label><select name="posyandu_id" class="form-control"><option value="">-- Opsional --</option>${posList.map((p) => `<option value="${p.id}">${esc(p.nama_desa)} - ${esc(p.nama_posyandu)}</option>`).join("")}</select></div>
+          <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block">Buat Akun Petugas</button></div>
+        </form>
+      `);
+      document.getElementById("form-add-usr").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch("/api/master/users", { method: "POST", body: Object.fromEntries(new FormData(e.target).entries()) });
+          showToast("Akun petugas dibuat.", "success");
+          closeModal();
+          renderSuperAdminView(container);
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    };
+  } catch (err) {
+    container.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+  }
+}

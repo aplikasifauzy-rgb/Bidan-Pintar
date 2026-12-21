@@ -1,5 +1,5 @@
 import { apiFetch, getSavedUser, initOfflineListeners, saveLocalUser, syncOfflineQueue } from "./api.js";
-import { initPWA } from "./pwa.js";
+import { detectInstallEnvironment, initPWA, onInstallPromptReady, triggerInstallPrompt } from "./pwa.js";
 import { closeModal, esc, refreshIcons, roleLabel, showToast } from "./utils.js";
 import { renderSuperAdminView, renderKoordinatorView } from "./views/admin.js";
 import { renderBalitaView } from "./views/balita.js";
@@ -20,10 +20,12 @@ function getMenuForRole(role) {
   if (role === "warga") {
     return [{ id: "warga", label: "Buku KIA", icon: "book-heart" }];
   }
+  // Kader fokus membantu Bidan dalam pendaftaran & memantau Ibu Hamil di Posyandunya
   if (role === "kader_posyandu") {
     return [
-      { id: "balita", label: "Posyandu", icon: "baby" },
+      { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "radar", label: "Radar", icon: "radar" },
+      { id: "balita", label: "Balita", icon: "baby" },
     ];
   }
   if (role === "bidan_desa") {
@@ -38,7 +40,7 @@ function getMenuForRole(role) {
   }
   if (role === "bidan_koordinator") {
     return [
-      { id: "koordinator", label: "10 Desa", icon: "map" },
+      { id: "koordinator", label: "Rekap Desa", icon: "map" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita", icon: "baby" },
       { id: "laporan", label: "Excel", icon: "file-spreadsheet" },
@@ -47,7 +49,7 @@ function getMenuForRole(role) {
   // super_admin
   return [
     { id: "admin", label: "Master", icon: "shield" },
-    { id: "koordinator", label: "10 Desa", icon: "map" },
+    { id: "koordinator", label: "Rekap Desa", icon: "map" },
     { id: "radar", label: "Radar", icon: "radar" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
     { id: "laporan", label: "Excel", icon: "file-spreadsheet" },
@@ -59,15 +61,20 @@ function renderShell() {
   if (!currentRoute || !menu.some((m) => m.id === currentRoute)) {
     currentRoute = menu[0].id;
   }
+  const installEnv = detectInstallEnvironment();
+  const canPromptInstall = installEnv.type === "android-ready";
+  const subtitle = currentUser.role === "kader_posyandu"
+    ? (currentUser.nama_posyandu || currentUser.nama_desa || "Kader Posyandu")
+    : (currentUser.nama_desa || "Semua Wilayah");
 
   appEl.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-brand">
-          <img src="/icons/icon-192.png" alt="Logo" />
+          <div class="brand-logo-box"><img src="/icons/logo.png" alt="Logo Bidan Pintar" /></div>
           <div>
             <h2>BIDAN PINTAR</h2>
-            <small>${esc(currentUser.nama_desa || "Kecamatan Beber")}</small>
+            <small>${esc(subtitle)}</small>
           </div>
         </div>
         <nav class="nav-list">
@@ -78,6 +85,11 @@ function renderShell() {
           `).join("")}
         </nav>
         <div class="sidebar-footer">
+          ${canPromptInstall ? `
+            <button id="btn-install-sidebar" class="btn btn-accent btn-block btn-sm">
+              <i data-lucide="smartphone"></i> Pasang Aplikasi
+            </button>
+          ` : ""}
           <div class="user-chip">
             <strong>${esc(currentUser.nama_lengkap)}</strong>
             <span>${esc(roleLabel(currentUser.role))}</span>
@@ -91,13 +103,18 @@ function renderShell() {
       <div class="main-area">
         <header class="topbar topbar-mobile-only">
           <div class="topbar-left">
-            <img src="/icons/icon-192.png" alt="Logo" class="topbar-logo" />
+            <div class="topbar-logo-box"><img src="/icons/logo.png" alt="Logo" /></div>
             <div>
               <h1>BIDAN PINTAR</h1>
-              <small>${esc(currentUser.nama_lengkap)} • ${esc(currentUser.nama_desa || "Kec. Beber")}</small>
+              <small>${esc(currentUser.nama_lengkap)} • ${esc(subtitle)}</small>
             </div>
           </div>
           <div class="topbar-actions">
+            ${canPromptInstall ? `
+              <button id="btn-install-mobile" class="btn btn-accent btn-sm" title="Pasang di HP">
+                <i data-lucide="download"></i>
+              </button>
+            ` : ""}
             <button id="btn-logout-mobile" class="btn btn-accent btn-sm" title="Keluar">
               <i data-lucide="log-out"></i> Keluar
             </button>
@@ -127,6 +144,16 @@ function renderShell() {
       renderShell();
     };
   });
+
+  const bindInstall = (id) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = async () => {
+      const ok = await triggerInstallPrompt();
+      if (ok) renderShell();
+    };
+  };
+  bindInstall("btn-install-sidebar");
+  bindInstall("btn-install-mobile");
 
   const handleLogout = async () => {
     try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
@@ -177,6 +204,9 @@ function showLogin() {
 async function bootstrap() {
   initPWA();
   initOfflineListeners();
+  onInstallPromptReady(() => {
+    if (currentUser) renderShell();
+  });
 
   document.getElementById("modal-close").onclick = closeModal;
   document.getElementById("modal-backdrop").addEventListener("click", (e) => {

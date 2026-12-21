@@ -1,11 +1,14 @@
-const CACHE_NAME = "bidan-pintar-v2.0.0";
+const CACHE_NAME = "bidan-pintar-v4.0.0";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
   "/manifest.json",
   "/css/app.css",
+  "/icons/logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+  "/icons/apple-touch-icon.png",
   "/js/api.js",
   "/js/pwa.js",
   "/js/utils.js",
@@ -47,11 +50,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.pathname.startsWith("/api/")) return;
 
-  if (url.origin === self.location.origin) {
+  if (url.origin === self.location.origin && req.method === "GET") {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.status === 200 && req.method === "GET") {
+          if (res && res.status === 200) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, clone));
           }

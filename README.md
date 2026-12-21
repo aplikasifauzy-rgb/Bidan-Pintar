@@ -1,25 +1,12 @@
-# BIDAN PINTAR v2 — PWA Pemantauan KIA Multi-Tenant Kecamatan Beber
+# BIDAN PINTAR v4 — PWA Kesehatan Ibu & Anak (KIA)
 
-Pembaruan v2:
-- **SQL 100% Bersih untuk D1 Console** (tanpa `PRAGMA`, langsung copy-paste & Execute tanpa perlu edit/hapus baris).
-- **Grafik KMS Interaktif (Chart.js)**: Kurva BB/U & TB/U (Skrining Stunting) dengan pita referensi WHO di menu Balita & Portal Warga.
-- **100 Data Dummy Warga (`db/seed_dummy_100.sql`)** + tombol **Bersihkan 100% Data Dummy** di Dashboard Super Admin (tanpa menyentuh data asli & master).
-- **Setup Awal Super Admin**: Jika belum ada akun Super Admin, form pembuatan Super Admin langsung muncul di halaman awal web.
-- **Alur Posyandu Terpadu**: Bidan Desa membuat/mengelola Posyandu, setiap Ibu Hamil masuk ke Posyandu dan otomatis terpantau sampai melahirkan hingga Balita (0–5 tahun).
+Pembaruan v4:
+- **Landing Page / Beranda Rapi & Logo Resmi**: Menggunakan logo BIDAN PINTAR Anda pada halaman beranda, splash screen, sidebar, header HP, favicon, dan ikon PWA (`logo.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`).
+- **Multi-Desa Dinamis (Tanpa Batas 10 Desa)**: Seluruh embel-embel "10 desa" dihapus; Super Admin bisa menambah desa baru tanpa batas melalui tombol **+ Tambah Desa** serta mengaktifkan/menonaktifkan desa kapan saja.
+- **Peran Kader Posyandu**: Kader difokuskan untuk membantu Bidan dalam pendaftaran warga & memantau Ibu Hamil di Posyandunya (termasuk melaporkan kondisi ibu ke Radar Merah Bidan).
+- **Siap Pasang di HP (PWA Penuh)**: Manifest standar dengan ikon `any` & `maskable`, Service Worker v4, tombol pasang 1-klik di Android Chrome/Edge, serta panduan otomatis untuk iOS Safari dan browser internal WA/FB.
 
-## Langkah Deploy 100% Lewat Console Web (Tanpa Terminal)
-1. **Unggah ke GitHub**: Ekstrak ZIP lalu unggah isi folder `bidan-pintar` ke repositori GitHub baru.
-2. **Buat Database D1 & Jalankan SQL**:
-   - Buka **Cloudflare Dashboard → Storage & Databases → D1 SQL Database → Create**, beri nama `bidan-pintar-db`.
-   - Buka tab **Console**, lalu jalankan secara berurutan (copy-paste penuh, langsung **Execute**):
-     1. `db/schema.sql` (membuat 13 tabel + 26 SQL Index)
-     2. `db/seed.sql` (mengisi 10 desa Kec. Beber, 4 Posyandu Ciawigajah, dan akun petugas — *opsional: lewati bagian `INSERT users` jika ingin membuat Super Admin sendiri lewat halaman web pertama kali*)
-     3. `db/seed_dummy_100.sql` (mengisi 100 warga dummy lengkap dengan riwayat KMS untuk simulasi)
-3. **Deploy Cloudflare Pages**:
-   - Buka **Workers & Pages → Create → Pages → Import an existing Git repository**.
-   - Pilih repo GitHub Anda, kosongkan **Build command**, isi **Build output directory** dengan `public`, lalu klik **Save and Deploy**.
-4. **Hubungkan Binding D1 & Environment Variables**:
-   - Buka **Settings → Bindings → Add → D1 database**: Variable name `DB`, pilih `bidan-pintar-db`.
-   - Buka **Settings → Environment variables**: tambahkan `JWT_SECRET` (string acak 32+ karakter, centang *Encrypt*).
-5. **Retry Deployment**:
-   - Buka tab **Deployments**, klik titik tiga di deployment terakhir → **Retry deployment**. Aplikasi langsung aktif!
+## Deploy Cepat ke GitHub & Cloudflare Pages
+1. Ekstrak ZIP lalu unggah seluruh **isi folder `bidan-pintar`** ke root repositori GitHub (`db/`, `functions/`, `public/`, `package.json`, `wrangler.toml`, `README.md`).
+2. Di Cloudflare Pages, hubungkan repo GitHub tersebut dengan **Build command** kosong dan **Build output directory** = `public`.
+3. Pastikan binding D1 `DB` dan environment variable `JWT_SECRET` sudah terpasang, lalu lakukan **Retry deployment**.

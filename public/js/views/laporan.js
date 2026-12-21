@@ -49,7 +49,7 @@ export async function renderLaporanView(container, user) {
           <div class="form-group" style="grid-column:1 / -1;">
             <label>Filter Desa (khusus Laporan Per Desa)</label>
             <select id="lap-desa" class="form-control">
-              <option value="all">Seluruh Kecamatan Beber</option>
+              <option value="all">Semua Desa</option>
               ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)} ${d.aktif ? "(Aktif)" : "(Non-Aktif)"}</option>`).join("")}
             </select>
           </div>
@@ -62,7 +62,7 @@ export async function renderLaporanView(container, user) {
         </button>
         ${isKoordOrAdmin ? `
           <button id="btn-dl-pws-koord" class="btn btn-primary">
-            <i data-lucide="layers"></i> Unduh Rekap 10 Desa &amp; Daftar Risti Kecamatan
+            <i data-lucide="layers"></i> Unduh Rekap Semua Desa &amp; Daftar Risti
           </button>
         ` : ""}
       </div>
@@ -125,7 +125,7 @@ export async function renderLaporanView(container, user) {
       try {
         const res = await apiFetch(`/api/laporan/export-data?mode=koordinator&bulan=${bulan}&tahun=${tahun}`);
         exportMultiSheetExcel("PWS_KIA_Gabungan", "Kecamatan_Beber", {
-          Rekap_10_Desa: res.rekap_10_desa,
+          Rekap_Semua_Desa: res.rekap_10_desa,
           Daftar_Risti_Kecamatan: res.daftar_risti_kecamatan,
         }, ym);
       } catch (err) { showToast(err.message, "error"); }

@@ -2,7 +2,7 @@ import { apiFetch } from "../api.js";
 import { closeModal, esc, fmtDate, openModal, refreshIcons, showToast } from "../utils.js";
 
 export async function renderKoordinatorView(container) {
-  container.innerHTML = `<div class="card">Memuat Rekap 10 Desa Kecamatan Beber...</div>`;
+  container.innerHTML = `<div class="card">Memuat Rekap Wilayah Desa...</div>`;
   try {
     const data = await apiFetch("/api/dashboard/koordinator");
     const desa = data.rekap_desa || [];
@@ -11,40 +11,40 @@ export async function renderKoordinatorView(container) {
     const totHamil = desa.reduce((s, d) => s + Number(d.ibu_hamil_aktif || 0), 0);
     const totRisti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
     const totBalita = desa.reduce((s, d) => s + Number(d.balita_aktif || 0), 0);
-    const totAlert = desa.reduce((s, d) => s + Number(d.balita_alert_gizi || 0), 0);
+    const aktifCount = desa.filter((d) => d.aktif).length;
 
     container.innerHTML = `
       <div class="toolbar">
         <div>
-          <h2 style="margin:0; color:var(--navy);">Dashboard Bidan Koordinator — Puskesmas Beber</h2>
-          <small style="color:var(--text-muted);">Pemantauan lintas 10 desa Kecamatan Beber</small>
+          <h2 style="margin:0; color:var(--navy);">Rekap Wilayah Desa</h2>
+          <small style="color:var(--text-muted);">Pemantauan KIA lintas desa yang dikelola Super Admin</small>
         </div>
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${desa.filter((d) => d.aktif).length}/10</div><div class="kpi-label">Desa Aktif</div></div></div>
+        <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${aktifCount}/${desa.length}</div><div class="kpi-label">Desa Aktif</div></div></div>
         <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="users"></i></div><div><div class="kpi-value">${totHamil}</div><div class="kpi-label">Ibu Hamil Aktif</div></div></div>
-        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totRisti}</div><div class="kpi-label">Ibu Risti Kec.</div></div></div>
-        <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Balita (${totAlert} Alert)</div></div></div>
+        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totRisti}</div><div class="kpi-label">Ibu Risiko Tinggi</div></div></div>
+        <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Total Bayi/Balita</div></div></div>
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="building-2"></i></span> Rekap 10 Desa Kecamatan Beber</h3>
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="building-2"></i></span> Rekap Data Per Desa (${desa.length} Desa)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita (Alert)</th></tr>
+              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita</th></tr>
             </thead>
             <tbody>
               ${desa.map((d) => `
                 <tr>
                   <td><strong>${esc(d.nama_desa)}</strong></td>
-                  <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "Aktif" : "Siap Aktifkan"}</span></td>
+                  <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "Aktif" : "Non-Aktif"}</span></td>
                   <td>${esc(d.nama_bidan_pj || "-")}</td>
                   <td>${d.ibu_hamil_aktif}</td>
                   <td>${d.ibu_risti > 0 ? `<span class="badge badge-red">${d.ibu_risti}</span>` : "0"}</td>
                   <td>${d.total_persalinan}</td>
-                  <td>${d.balita_aktif} ${d.balita_alert_gizi > 0 ? `<span class="badge badge-red">${d.balita_alert_gizi} Alert</span>` : ""}</td>
+                  <td>${d.balita_aktif}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -53,7 +53,7 @@ export async function renderKoordinatorView(container) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Risti) Se-Kecamatan (${risti.length})</h3>
+        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Risti) (${risti.length})</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Desa</th><th>Ibu &amp; Kode QR</th><th>HPL</th><th>Faktor Risiko</th></tr></thead>
@@ -78,7 +78,7 @@ export async function renderKoordinatorView(container) {
 }
 
 export async function renderSuperAdminView(container) {
-  container.innerHTML = `<div class="card">Memuat Master Multi-Tenant...</div>`;
+  container.innerHTML = `<div class="card">Memuat Pengaturan Master...</div>`;
   try {
     const [desaRes, posRes, userRes, dummyRes] = await Promise.all([
       apiFetch("/api/master/desa"),
@@ -93,10 +93,11 @@ export async function renderSuperAdminView(container) {
     container.innerHTML = `
       <div class="toolbar">
         <div>
-          <h2 style="margin:0; color:var(--navy);">Master Multi-Tenant — Super Admin</h2>
-          <small style="color:var(--text-muted);">Aktifkan/nonaktifkan 10 desa Kecamatan Beber tanpa ubah kode, kelola Posyandu &amp; Akun Petugas</small>
+          <h2 style="margin:0; color:var(--navy);">Pengaturan Master — Super Admin</h2>
+          <small style="color:var(--text-muted);">Kelola daftar desa (tanpa batas jumlah), Posyandu, dan akun petugas</small>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-add-desa" class="btn btn-accent btn-sm"><i data-lucide="plus"></i> Tambah Desa</button>
           <button id="btn-add-posyandu" class="btn btn-outline btn-sm">+ Tambah Posyandu</button>
           <button id="btn-add-user" class="btn btn-primary btn-sm">+ Tambah Petugas</button>
         </div>
@@ -105,22 +106,22 @@ export async function renderSuperAdminView(container) {
       ${dummyRes.ibu_dummy > 0 ? `
       <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
         <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title"><span class="icon-badge red"><i data-lucide="trash-2"></i></span> Pembersihan Data Dummy Simulasi</h3>
+          <h3 class="card-title"><span class="icon-badge red"><i data-lucide="trash-2"></i></span> Pembersihan Data Dummy Latihan</h3>
           <button id="btn-clear-dummy" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i> Bersihkan ${dummyRes.ibu_dummy} Data Dummy</button>
         </div>
         <div style="font-size:0.88rem; color:var(--navy);">
-          Data Dummy Aktif: <strong>${dummyRes.ibu_dummy} Ibu</strong> &amp; <strong>${dummyRes.anak_dummy} Balita</strong> •
+          Data Dummy Aktif: <strong>${dummyRes.ibu_dummy} Ibu</strong> &amp; <strong>${dummyRes.anak_dummy} Anak</strong> •
           Data Warga Asli (Aman): <strong>${dummyRes.ibu_asli} Ibu</strong>.
-          <br><small>Setelah dibersihkan, panel ini otomatis menghilang agar tidak menjadi pajangan di mode produksi.</small>
+          <br><small>Setelah dibersihkan, panel ini otomatis menghilang agar layar produksi tetap bersih.</small>
         </div>
       </div>
       ` : ""}
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="toggle-right"></i></span> Master 10 Desa Kecamatan Beber</h3>
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="map"></i></span> Master Desa (${desaList.length} Desa)</h3>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Kode</th><th>Nama Desa</th><th>Bidan PJ</th><th>Status Operasional</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Kode</th><th>Nama Desa</th><th>Bidan PJ</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
               ${desaList.map((d) => `
                 <tr>
@@ -171,7 +172,7 @@ export async function renderSuperAdminView(container) {
                   <td><strong>${esc(u.username)}</strong><br><small>${esc(u.no_hp || "-")}</small></td>
                   <td>${esc(u.nama_lengkap)}</td>
                   <td><span class="badge badge-navy">${esc(u.role)}</span></td>
-                  <td>${esc(u.nama_desa || "Kecamatan")} ${u.nama_posyandu ? `• ${esc(u.nama_posyandu)}` : ""}</td>
+                  <td>${esc(u.nama_desa || "Semua Wilayah")} ${u.nama_posyandu ? `• ${esc(u.nama_posyandu)}` : ""}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -187,7 +188,7 @@ export async function renderSuperAdminView(container) {
         openModal("Konfirmasi Bersihkan Data Dummy", `
           <div class="alert alert-red">
             <i data-lucide="alert-triangle"></i>
-            <div>Anda akan menghapus permanen <strong>${dummyRes.ibu_dummy} data warga dummy</strong> beserta seluruh riwayat ANC, persalinan, nifas, balita, dan penimbangan KMS simulasi. Data warga asli &amp; master tetap aman.</div>
+            <div>Anda akan menghapus permanen <strong>${dummyRes.ibu_dummy} data warga dummy</strong> beserta riwayat simulasi. Data warga asli &amp; master tetap aman.</div>
           </div>
           <div style="display:flex; gap:8px; justify-content:flex-end;">
             <button id="btn-cancel-clear" class="btn btn-outline">Batal</button>
@@ -205,6 +206,39 @@ export async function renderSuperAdminView(container) {
         };
       };
     }
+
+    document.getElementById("btn-add-desa").onclick = () => {
+      openModal("Tambah Desa Baru", `
+        <form id="form-add-desa" class="form-grid">
+          <div class="form-group"><label>Nama Desa *</label><input name="nama_desa" class="form-control" required placeholder="Contoh: Desa Greged" /></div>
+          <div class="form-group"><label>Kode Desa (opsional)</label><input name="kode_desa" class="form-control" placeholder="Otomatis jika dikosongkan" /></div>
+          <div class="form-group"><label>Nama Bidan Penanggung Jawab</label><input name="nama_bidan_pj" class="form-control" placeholder="Bd. ..." /></div>
+          <div class="form-group"><label>No. WA Bidan PJ</label><input name="no_wa_bidan" class="form-control" inputmode="tel" placeholder="08..." /></div>
+          <div class="form-group">
+            <label><input type="checkbox" name="aktif" checked /> Langsung aktifkan desa ini</label>
+          </div>
+          <div class="form-group">
+            <label><input type="checkbox" name="generate_dummy" /> Sertakan 200 data dummy latihan (termasuk 80 ibu hamil)</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Simpan Desa Baru</button>
+        </form>
+      `);
+      document.getElementById("form-add-desa").onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const body = {
+          ...Object.fromEntries(fd.entries()),
+          aktif: fd.get("aktif") ? 1 : 0,
+          generate_dummy: Boolean(fd.get("generate_dummy")),
+        };
+        try {
+          const res = await apiFetch("/api/master/desa", { method: "POST", body });
+          showToast(res.message, "success");
+          closeModal();
+          renderSuperAdminView(container);
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    };
 
     container.querySelectorAll(".btn-toggle-desa").forEach((b) => {
       b.onclick = async () => {
@@ -257,7 +291,7 @@ export async function renderSuperAdminView(container) {
               <option value="super_admin">Super Admin</option>
             </select>
           </div>
-          <div class="form-group"><label>Desa (untuk Bidan/Kader)</label><select name="desa_id" class="form-control"><option value="">-- Kecamatan --</option>${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}</select></div>
+          <div class="form-group"><label>Desa (untuk Bidan/Kader)</label><select name="desa_id" class="form-control"><option value="">-- Semua Wilayah --</option>${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}</select></div>
           <div class="form-group" style="grid-column:1 / -1;"><label>Posyandu (khusus Kader)</label><select name="posyandu_id" class="form-control"><option value="">-- Opsional --</option>${posList.map((p) => `<option value="${p.id}">${esc(p.nama_desa)} - ${esc(p.nama_posyandu)}</option>`).join("")}</select></div>
           <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block">Buat Akun Petugas</button></div>
         </form>

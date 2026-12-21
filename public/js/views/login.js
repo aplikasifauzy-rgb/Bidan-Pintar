@@ -4,36 +4,47 @@ import { calcHPLClient, closeModal, esc, openModal, refreshIcons, showToast } fr
 
 function renderInstallBanner() {
   const env = detectInstallEnvironment();
-  if (env.type === "standalone" || env.type === "browser") return "";
+  if (env.type === "standalone") return "";
 
   if (env.type === "android-ready") {
     return `
-      <div id="pwa-install-banner" class="alert alert-gold" style="align-items:center; justify-content:space-between;">
-        <div style="display:flex; gap:10px; align-items:center;">
+      <div id="pwa-install-banner" class="pwa-install-card">
+        <div class="pwa-install-info">
           <i data-lucide="smartphone"></i>
-          <div><strong>Aplikasi siap dipasang di HP ini</strong><br><small>Akses cepat dari layar utama seperti aplikasi asli.</small></div>
+          <div><strong>Pasang BIDAN PINTAR di HP</strong><br><small>Buka cepat dari layar utama seperti aplikasi asli.</small></div>
         </div>
-        <button id="btn-install-pwa" class="btn btn-accent btn-sm">Pasang Sekarang</button>
+        <button id="btn-install-pwa" class="btn btn-accent btn-sm" type="button">Pasang</button>
       </div>
     `;
   }
   if (env.type === "inapp") {
     return `
-      <div id="pwa-install-banner" class="alert alert-gold">
-        <i data-lucide="alert-triangle"></i>
-        <div><strong>Buka di Chrome</strong> (ketuk titik tiga kanan atas) agar bisa menginstal aplikasi <strong>BIDAN PINTAR</strong> di HP Anda.</div>
+      <div id="pwa-install-banner" class="pwa-install-card">
+        <div class="pwa-install-info">
+          <i data-lucide="external-link"></i>
+          <div><strong>Buka di Chrome</strong> (ketuk titik tiga kanan atas) agar bisa memasang aplikasi di HP Anda.</div>
+        </div>
       </div>
     `;
   }
   if (env.type === "ios") {
     return `
-      <div id="pwa-install-banner" class="alert alert-gold">
-        <i data-lucide="share"></i>
-        <div><strong>Pengguna iPhone/iPad:</strong> Ketuk ikon <strong>Bagikan (Share)</strong> di bawah lalu pilih <strong>Tambah ke Layar Utama</strong>.</div>
+      <div id="pwa-install-banner" class="pwa-install-card">
+        <div class="pwa-install-info">
+          <i data-lucide="share"></i>
+          <div><strong>Pasang di iPhone/iPad:</strong> Ketuk ikon <strong>Bagikan</strong> lalu pilih <strong>Tambah ke Layar Utama</strong>.</div>
+        </div>
       </div>
     `;
   }
-  return "";
+  return `
+    <div id="pwa-install-banner" class="pwa-install-card">
+      <div class="pwa-install-info">
+        <i data-lucide="download"></i>
+        <div><strong>Bisa Dipasang di HP:</strong> Ketuk menu browser &rarr; <strong>Instal Aplikasi / Tambahkan ke Layar Utama</strong>.</div>
+      </div>
+    </div>
+  `;
 }
 
 export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, needsSuperadminSetup = false }) {
@@ -41,38 +52,42 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
 
   if (needsSuperadminSetup) {
     container.innerHTML = `
-      <div class="login-wrapper">
-        <div class="login-brand">
-          <img src="/icons/icon-192.png" alt="Logo Bidan Pintar" />
-          <h1>BIDAN PINTAR</h1>
-          <p>Setup Tahap Awal — Pembuatan Akun Super Admin</p>
-        </div>
-        <div class="login-card">
-          <div class="alert alert-gold">
-            <i data-lucide="shield-check"></i>
-            <div>Belum ada akun <strong>Super Admin</strong> di database. Buat akun Super Admin pertama Anda di sini (otomatis terkunci setelah dibuat).</div>
+      <div class="landing-page">
+        <div class="landing-container">
+          <div class="landing-hero">
+            <div class="hero-logo-card">
+              <img src="/icons/logo.png" alt="Logo BIDAN PINTAR" />
+            </div>
+            <h1>BIDAN PINTAR</h1>
+            <p class="hero-tagline">Setup Tahap Awal — Pembuatan Akun Super Admin</p>
           </div>
-          <form id="form-setup-sa" class="form-grid">
-            <div class="form-group">
-              <label>Nama Lengkap Super Admin *</label>
-              <input name="nama_lengkap" class="form-control" required placeholder="Contoh: Admin Kecamatan Beber" />
+          <div class="login-card">
+            <div class="alert alert-gold">
+              <i data-lucide="shield-check"></i>
+              <div>Belum ada akun <strong>Super Admin</strong> di database. Buat akun pertama Anda di sini (otomatis terkunci setelah dibuat).</div>
             </div>
-            <div class="form-group">
-              <label>Username *</label>
-              <input name="username" class="form-control" required placeholder="Contoh: superadmin" />
-            </div>
-            <div class="form-group">
-              <label>No. HP / WhatsApp</label>
-              <input name="no_hp" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
-            </div>
-            <div class="form-group">
-              <label>Password (minimal 6 karakter) *</label>
-              <input name="password" type="password" minlength="6" class="form-control" required placeholder="Buat password aman" />
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">
-              <i data-lucide="rocket"></i> Buat Super Admin &amp; Mulai
-            </button>
-          </form>
+            <form id="form-setup-sa" class="form-grid">
+              <div class="form-group">
+                <label>Nama Lengkap Super Admin *</label>
+                <input name="nama_lengkap" class="form-control" required placeholder="Contoh: Admin Kesehatan" />
+              </div>
+              <div class="form-group">
+                <label>Username *</label>
+                <input name="username" class="form-control" required placeholder="Contoh: superadmin" />
+              </div>
+              <div class="form-group">
+                <label>No. HP / WhatsApp</label>
+                <input name="no_hp" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
+              </div>
+              <div class="form-group">
+                <label>Password (minimal 6 karakter) *</label>
+                <input name="password" type="password" minlength="6" class="form-control" required placeholder="Buat password aman" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">
+                <i data-lucide="rocket"></i> Buat Super Admin &amp; Mulai
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     `;
@@ -94,67 +109,83 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
 
   const draw = () => {
     container.innerHTML = `
-      <div class="login-wrapper">
-        <div class="login-brand">
-          <img src="/icons/icon-192.png" alt="Logo Bidan Pintar" />
-          <h1>BIDAN PINTAR</h1>
-          <p>Pemantauan Kesehatan Ibu &amp; Anak (KIA)<br>Kecamatan Beber • Desa Percontohan Ciawigajah</p>
-        </div>
+      <div class="landing-page">
+        <div class="landing-container">
+          <div class="landing-grid">
+            <section class="landing-hero">
+              <div class="hero-logo-card">
+                <img src="/icons/logo.png" alt="Logo BIDAN PINTAR" />
+              </div>
+              <h1>BIDAN PINTAR</h1>
+              <p class="hero-tagline">
+                Layanan digital pemantauan Kesehatan Ibu &amp; Anak (KIA) terpadu untuk Ibu, Kader Posyandu, dan Bidan Desa.
+              </p>
+              <div class="hero-pills">
+                <span class="hero-pill"><i data-lucide="heart-pulse"></i> Pantau Kehamilan &amp; Risti</span>
+                <span class="hero-pill"><i data-lucide="qr-code"></i> Buku KIA Digital &amp; QR</span>
+                <span class="hero-pill"><i data-lucide="smartphone"></i> Siap Pasang di HP</span>
+              </div>
+            </section>
 
-        <div class="login-card">
-          <div id="install-banner-slot">${renderInstallBanner()}</div>
+            <section class="login-card">
+              <div id="install-banner-slot">${renderInstallBanner()}</div>
 
-          <div class="tabs" role="tablist">
-            <button id="tab-warga" class="tab-btn ${activeTab === "warga" ? "active" : ""}" type="button">
-              <i data-lucide="heart-handshake"></i> Warga / Ibu
-            </button>
-            <button id="tab-petugas" class="tab-btn ${activeTab === "petugas" ? "active" : ""}" type="button">
-              <i data-lucide="stethoscope"></i> Petugas
-            </button>
+              <div class="tabs" role="tablist">
+                <button id="tab-warga" class="tab-btn ${activeTab === "warga" ? "active" : ""}" type="button">
+                  <i data-lucide="heart-handshake"></i> Warga / Ibu
+                </button>
+                <button id="tab-petugas" class="tab-btn ${activeTab === "petugas" ? "active" : ""}" type="button">
+                  <i data-lucide="stethoscope"></i> Petugas
+                </button>
+              </div>
+
+              ${activeTab === "warga" ? `
+                <form id="form-login-warga" class="form-grid">
+                  <div class="form-group">
+                    <label for="warga-nik">NIK Ibu (16 Digit)</label>
+                    <input id="warga-nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="Masukkan 16 digit NIK" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="warga-tgl">Tanggal Lahir Ibu</label>
+                    <input id="warga-tgl" type="date" class="form-control" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-block">
+                    <i data-lucide="log-in"></i> Masuk Buku KIA Digital
+                  </button>
+                </form>
+                <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); text-align:center;">
+                  <button id="btn-open-register" type="button" class="btn btn-accent btn-block">
+                    <i data-lucide="user-plus"></i> Belum Terdaftar? Daftar Mandiri
+                  </button>
+                  <small style="display:block; margin-top:8px; color:var(--text-muted);">
+                    Bisa mendaftar sendiri atau dibantu keluarga / kader Posyandu.
+                  </small>
+                </div>
+              ` : `
+                <form id="form-login-petugas" class="form-grid">
+                  <div class="form-group">
+                    <label for="petugas-user">Username atau No. HP</label>
+                    <input id="petugas-user" class="form-control" placeholder="Masukkan username atau No. HP" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="petugas-pass">Password</label>
+                    <input id="petugas-pass" type="password" class="form-control" placeholder="Masukkan password" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-block">
+                    <i data-lucide="shield-check"></i> Masuk Portal Petugas
+                  </button>
+                </form>
+                <div class="alert alert-gold" style="margin-top:14px; margin-bottom:0; font-size:0.82rem;">
+                  <i data-lucide="info"></i>
+                  <div>Sesi login tersimpan otomatis di perangkat ini hingga Anda menekan tombol <strong>Keluar</strong>.</div>
+                </div>
+              `}
+            </section>
           </div>
-
-          ${activeTab === "warga" ? `
-            <form id="form-login-warga" class="form-grid">
-              <div class="form-group">
-                <label for="warga-nik">NIK Ibu (16 Digit)</label>
-                <input id="warga-nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="Contoh: 3209124505960001" required />
-              </div>
-              <div class="form-group">
-                <label for="warga-tgl">Tanggal Lahir Ibu</label>
-                <input id="warga-tgl" type="date" class="form-control" required />
-              </div>
-              <button type="submit" class="btn btn-primary btn-block">
-                <i data-lucide="log-in"></i> Masuk Buku KIA Digital
-              </button>
-            </form>
-            <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border); text-align:center;">
-              <button id="btn-open-register" type="button" class="btn btn-accent btn-block">
-                <i data-lucide="user-plus"></i> Belum Terdaftar? Daftar Mandiri Sekarang
-              </button>
-              <small style="display:block; margin-top:8px; color:var(--text-muted);">
-                Bisa mendaftar sendiri atau membantu mendaftarkan keluarga/tetangga.
-              </small>
-            </div>
-          ` : `
-            <form id="form-login-petugas" class="form-grid">
-              <div class="form-group">
-                <label for="petugas-user">Username atau No. HP</label>
-                <input id="petugas-user" class="form-control" placeholder="bidanciawigajah / kadermelati1 / superadmin" required />
-              </div>
-              <div class="form-group">
-                <label for="petugas-pass">Password</label>
-                <input id="petugas-pass" type="password" class="form-control" placeholder="Masukkan password" required />
-              </div>
-              <button type="submit" class="btn btn-primary btn-block">
-                <i data-lucide="shield-check"></i> Masuk Portal Petugas
-              </button>
-            </form>
-            <div class="alert alert-gold" style="margin-top:14px; margin-bottom:0; font-size:0.82rem;">
-              <i data-lucide="info"></i>
-              <div>Sesi login tersimpan otomatis. Anda tidak perlu login ulang kecuali menekan tombol <strong>Keluar</strong>.</div>
-            </div>
-          `}
         </div>
+        <footer class="landing-footer">
+          &copy; ${new Date().getFullYear()} BIDAN PINTAR • Kesehatan Ibu &amp; Anak
+        </footer>
       </div>
     `;
 
@@ -163,16 +194,20 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
     document.getElementById("tab-warga").onclick = () => { activeTab = "warga"; draw(); };
     document.getElementById("tab-petugas").onclick = () => { activeTab = "petugas"; draw(); };
 
-    const btnInstall = document.getElementById("btn-install-pwa");
-    if (btnInstall) {
-      btnInstall.onclick = async () => {
-        const accepted = await triggerInstallPrompt();
-        if (accepted) {
-          showToast("Aplikasi sedang dipasang di layar utama HP Anda.", "success");
-          document.getElementById("install-banner-slot").innerHTML = "";
-        }
-      };
-    }
+    const bindInstallBtn = () => {
+      const btnInstall = document.getElementById("btn-install-pwa");
+      if (btnInstall) {
+        btnInstall.onclick = async () => {
+          const accepted = await triggerInstallPrompt();
+          if (accepted) {
+            showToast("Aplikasi BIDAN PINTAR sedang dipasang di HP Anda.", "success");
+            const slot = document.getElementById("install-banner-slot");
+            if (slot) slot.innerHTML = "";
+          }
+        };
+      }
+    };
+    bindInstallBtn();
 
     if (activeTab === "warga") {
       document.getElementById("form-login-warga").onsubmit = async (e) => {

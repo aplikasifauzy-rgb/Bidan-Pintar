@@ -54,7 +54,7 @@ export async function renderRadarView(container, user) {
         </div>
         <div class="kpi-card">
           <div class="icon-badge green"><i data-lucide="baby"></i></div>
-          <div><div class="kpi-value">${kpi.balita_aktif}</div><div class="kpi-label">Balita (${kpi.balita_alert_gizi} Alert)</div></div>
+          <div><div class="kpi-value">${kpi.balita_aktif}</div><div class="kpi-label">Bayi &amp; Balita</div></div>
         </div>
       </div>
 
@@ -251,8 +251,8 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
   container.innerHTML = `
     <div class="toolbar">
       <div>
-        <h2 style="margin:0; color:var(--navy);">Kohort Ibu &amp; Kehamilan</h2>
-        <small style="color:var(--text-muted);">Kelola verifikasi warga, pemeriksaan ANC, QR Buku KIA &amp; pindah domisili</small>
+        <h2 style="margin:0; color:var(--navy);">${user.role === "kader_posyandu" ? `Pantau Ibu Hamil — ${esc(user.nama_posyandu || "Posyandu Anda")}` : "Kohort Ibu &amp; Kehamilan"}</h2>
+        <small style="color:var(--text-muted);">${user.role === "kader_posyandu" ? "Bantu Bidan mendaftarkan &amp; memantau kondisi ibu hamil di Posyandu Anda" : "Kelola verifikasi warga, pemeriksaan ANC, QR Buku KIA &amp; pindah domisili"}</small>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button id="btn-ibu-scan" class="btn btn-accent btn-sm"><i data-lucide="qr-code"></i> Scan QR</button>
@@ -266,7 +266,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       <div class="toolbar" style="margin-bottom:10px;">
         <input id="ibu-search" class="form-control" style="max-width:300px;" placeholder="Cari Nama / NIK / Kode QR / Dusun..." />
         <div class="toolbar-group" style="justify-content:flex-end;">
-          <select id="ibu-filter-pos" class="form-control" style="max-width:190px;">
+          <select id="ibu-filter-pos" class="form-control ${user.role === 'kader_posyandu' ? 'hidden' : ''}" style="max-width:190px;">
             <option value="">Semua Posyandu</option>
             ${posList.map((p) => `<option value="${p.id}" ${String(p.id) === state.posyandu_id ? "selected" : ""}>${esc(p.nama_posyandu)}</option>`).join("")}
           </select>
@@ -545,7 +545,7 @@ export async function openDaftarKilatModal(user, onSaved) {
     posyanduList = pRes.data || [];
   } catch {}
 
-  openModal("Mode Daftar Kilat Bidan (4 Isian Wajib)", `
+  openModal(user.role === "kader_posyandu" ? "Bantu Pendaftaran Ibu Hamil (Kader)" : "Mode Daftar Kilat Bidan (4 Isian Wajib)", `
     <div class="alert alert-gold">
       <i data-lucide="zap"></i>
       <div>Cukup isi <strong>Nama, Dusun/RT, Tanggal Lahir, dan HPHT</strong> agar antrean praktik lancar. NIK &amp; detail lain bisa dilengkapi menyusul.</div>
@@ -572,7 +572,7 @@ export async function openDaftarKilatModal(user, onSaved) {
         <label>Posyandu Wilayah (terhubung hingga Balita) *</label>
         <select name="posyandu_id" class="form-control" required>
           <option value="">-- Pilih Posyandu --</option>
-          ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+          ${posyanduList.map((p) => `<option value="${p.id}" ${Number(user.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
         </select>
       </div>
       <div class="form-group">
@@ -655,8 +655,12 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          <button id="btn-toggle-anc" class="btn btn-primary btn-sm"><i data-lucide="stethoscope"></i> + Catat ANC</button>
-          <button id="btn-toggle-persalinan" class="btn btn-accent btn-sm"><i data-lucide="sparkles"></i> Catat Persalinan (1-Klik)</button>
+          ${user.role === "kader_posyandu" ? `
+            <button id="btn-kader-lapor" class="btn btn-accent btn-sm"><i data-lucide="message-square-warning"></i> Laporkan Kondisi Ibu ke Bidan</button>
+          ` : `
+            <button id="btn-toggle-anc" class="btn btn-primary btn-sm"><i data-lucide="stethoscope"></i> + Catat ANC</button>
+            <button id="btn-toggle-persalinan" class="btn btn-accent btn-sm"><i data-lucide="sparkles"></i> Catat Persalinan (1-Klik)</button>
+          `}
         </div>
 
         <form id="form-anc" class="form-grid cols-2 card hidden" style="background:var(--bg);">
@@ -770,11 +774,45 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
     };
 
     if (hamilAktif) {
-      document.getElementById("btn-toggle-anc").onclick = () => {
+      const btnKaderLapor = document.getElementById("btn-kader-lapor");
+      if (btnKaderLapor) {
+        btnKaderLapor.onclick = () => {
+          openModal(`Laporkan Kondisi Ibu ${ibu.nama_lengkap} ke Bidan`, `
+            <form id="form-kader-lapor" class="form-grid">
+              <div class="form-group">
+                <label>Tingkat Prioritas</label>
+                <select name="tingkat" class="form-control">
+                  <option value="ringan">Info Rutin Posyandu</option>
+                  <option value="sedang">Perlu Kunjungan Bidan</option>
+                  <option value="bahaya">BAHAYA / RISTI (Masuk Radar Merah Bidan)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Catatan Pemantauan Kader *</label>
+                <textarea name="isi_keluhan" class="form-control" required placeholder="Contoh: Ibu mengeluh pusing/bengkak, belum periksa bulan ini..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Kirim Laporan ke Bidan Desa</button>
+            </form>
+          `);
+          document.getElementById("form-kader-lapor").onsubmit = async (e) => {
+            e.preventDefault();
+            const body = { ibu_id: ibu.id, kategori: "Kehamilan", ...Object.fromEntries(new FormData(e.target).entries()) };
+            try {
+              const res = await apiFetch("/api/keluhan", { method: "POST", body });
+              showToast(res.message, "success");
+              closeModal();
+              if (onUpdated) onUpdated();
+            } catch (err) { showToast(err.message, "error"); }
+          };
+        };
+      }
+      const btnToggleAnc = document.getElementById("btn-toggle-anc");
+      if (btnToggleAnc) btnToggleAnc.onclick = () => {
         document.getElementById("form-anc").classList.toggle("hidden");
         document.getElementById("form-persalinan").classList.add("hidden");
       };
-      document.getElementById("btn-toggle-persalinan").onclick = () => {
+      const btnTogglePers = document.getElementById("btn-toggle-persalinan");
+      if (btnTogglePers) btnTogglePers.onclick = () => {
         document.getElementById("form-persalinan").classList.toggle("hidden");
         document.getElementById("form-anc").classList.add("hidden");
       };

@@ -13,7 +13,7 @@ export async function onRequestGet({ request, data, env }) {
   const plus7 = addDays(today, 7);
   const plus14 = addDays(today, 14);
 
-  const filters = [];
+  const filters = ["i.status_meninggal = 0"];
   const scopeParams = [];
   if (desaId) {
     filters.push("i.desa_id = ?");
@@ -23,7 +23,13 @@ export async function onRequestGet({ request, data, env }) {
     filters.push("i.posyandu_id = ?");
     scopeParams.push(posyanduId);
   }
-  const scopeSql = filters.length ? `AND ${filters.join(" AND ")}` : "";
+  const scopeSql = `AND ${filters.join(" AND ")}`;
+
+  const balitaFilters = [];
+  const balitaParams = [];
+  if (desaId) { balitaFilters.push("a.desa_id = ?"); balitaParams.push(desaId); }
+  if (posyanduId) { balitaFilters.push("a.posyandu_id = ?"); balitaParams.push(posyanduId); }
+  const balitaScopeSql = balitaFilters.length ? `AND ${balitaFilters.join(" AND ")}` : "";
 
   const kpiIbuHamil = await env.DB.prepare(
     `SELECT COUNT(*) AS c FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.status_aktif = 1 AND i.status_aktif = 1 ${scopeSql}`
@@ -38,8 +44,8 @@ export async function onRequestGet({ request, data, env }) {
   ).bind(...scopeParams).first();
 
   const kpiBalita = await env.DB.prepare(
-    `SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a JOIN ibu i ON i.id = a.ibu_id WHERE a.status_aktif = 1 ${scopeSql}`
-  ).bind(...scopeParams).first();
+    `SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a WHERE a.status_aktif = 1 ${balitaScopeSql}`
+  ).bind(...balitaParams).first();
 
   const ristiRows = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.rt, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,

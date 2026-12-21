@@ -25,7 +25,7 @@ function shiftDays(isoDate, days) {
   return d.toISOString().slice(0, 10);
 }
 
-// Generate 200 data dummy warga untuk 1 desa (80 Ibu Hamil berbagai kondisi + 30 Nifas + 90 Balita/Anak termasuk usia >= 60 bln & kasus meninggal)
+// Generate 200 data dummy warga untuk 1 desa (80 Ibu Hamil berbagai kondisi + 30 Nifas + 90 Balita/Anak)
 export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", userId = null) {
   const posRes = await db.prepare("SELECT id, dusun FROM posyandu WHERE desa_id = ? AND status_aktif = 1 ORDER BY id ASC").bind(desaId).all();
   const posList = posRes.results || [];
@@ -66,7 +66,6 @@ export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", 
       statusKia = "pasca_nifas";
     }
 
-    // 2 kasus ibu meninggal untuk latihan pencatatan data kematian
     if (i === 78 || i === 108) {
       statusKia = "meninggal";
       statusMeninggal = 1;
@@ -74,13 +73,14 @@ export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", 
       alasanMeninggal = "Komplikasi persalinan / rujukan terlambat (dummy)";
     }
 
+    // Exact 22 columns = 19 placeholders + 1 + 1 + 1 placeholder (20 total '?')
     const resIbu = await db.prepare(`
       INSERT INTO ibu (
         kode_qr, nik, nama_lengkap, tgl_lahir, nama_suami, desa_id, posyandu_id,
         dusun, rt, rw, gol_darah, tipe_kontak, no_wa, nama_pemilik_wa,
         status_verifikasi, status_kia, status_meninggal, tgl_meninggal, alasan_meninggal,
         status_aktif, is_dummy, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
     `).bind(
       kodeQr, nik, namaIbu, tglLahirIbu, suami, desaId, posId,
       dusun, rt, rw, ["A", "B", "AB", "O"][i % 4], tipeKontak, noWa, pemilikWa,
@@ -91,12 +91,6 @@ export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", 
     insertedIbu++;
 
     if (i <= 80) {
-      // 80 Ibu Hamil berbagai kondisi:
-      // 1-10: HPL <= 14 hari
-      // 11-25: Hipertensi (Tensi >= 140/90)
-      // 26-40: KEK (LILA < 23.5)
-      // 41-50: Anemia (Hb < 11)
-      // 51-80: Normal berbagai usia kehamilan
       const ukDays = i <= 10 ? 268 + (i % 10) : 65 + ((i * 5) % 195);
       const hpht = shiftDays(todayStr, -ukDays);
       const hpl = calcHPL(hpht);
@@ -139,7 +133,6 @@ export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", 
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3.1, 1)
       `).bind(ibuId, resH.meta.last_row_id, resP.meta.last_row_id, desaId, posId, namaBayi, jk, tglSalin).run();
     } else {
-      // 111..200: Balita/Anak (termasuk beberapa usia >= 60 bulan / 5 tahun untuk uji tombol hapus & 2 kasus anak meninggal)
       const jk = i % 2 === 0 ? "L" : "P";
       const namaBayi = jk === "L" ? NAMA_BAYI_L[i % NAMA_BAYI_L.length] : NAMA_BAYI_P[i % NAMA_BAYI_P.length];
       const usiaBulan = i >= 190 ? 61 + (i - 190) : 4 + ((i * 3) % 54);

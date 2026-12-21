@@ -11,11 +11,12 @@ export async function onRequestGet({ data, env }) {
   const rekapDesa = await env.DB.prepare(`
     SELECT d.id, d.kode_desa, d.nama_desa, d.aktif, d.nama_bidan_pj, d.no_wa_bidan,
       (SELECT COUNT(*) FROM ibu i WHERE i.desa_id = d.id AND i.status_aktif = 1) AS total_ibu,
-      (SELECT COUNT(*) FROM kehamilan k WHERE k.desa_id = d.id AND k.status_aktif = 1) AS ibu_hamil_aktif,
-      (SELECT COUNT(*) FROM kehamilan k WHERE k.desa_id = d.id AND k.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?)) AS ibu_risti,
+      (SELECT COUNT(*) FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.desa_id = d.id AND k.status_aktif = 1 AND i.status_meninggal = 0) AS ibu_hamil_aktif,
+      (SELECT COUNT(*) FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.desa_id = d.id AND k.status_aktif = 1 AND i.status_meninggal = 0 AND (k.is_risti = 1 OR k.hpl <= ?)) AS ibu_risti,
       (SELECT COUNT(*) FROM persalinan p WHERE p.desa_id = d.id) AS total_persalinan,
       (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_aktif = 1) AS balita_aktif,
-      (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_aktif = 1 AND a.is_stunting_alert = 1) AS balita_alert_gizi,
+      (SELECT COUNT(*) FROM ibu i WHERE i.desa_id = d.id AND i.status_meninggal = 1) AS ibu_meninggal,
+      (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_meninggal = 1) AS balita_meninggal,
       (SELECT COUNT(*) FROM keluhan_warga kw WHERE kw.desa_id = d.id AND kw.status != 'selesai' AND kw.tingkat = 'bahaya') AS keluhan_bahaya
     FROM desa d
     ORDER BY d.aktif DESC, d.nama_desa ASC
@@ -27,7 +28,7 @@ export async function onRequestGet({ data, env }) {
     FROM kehamilan k
     JOIN ibu i ON i.id = k.ibu_id
     JOIN desa d ON d.id = k.desa_id
-    WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND (k.is_risti = 1 OR k.hpl <= ?)
+    WHERE k.status_aktif = 1 AND i.status_aktif = 1 AND i.status_meninggal = 0 AND (k.is_risti = 1 OR k.hpl <= ?)
     ORDER BY d.nama_desa ASC, k.hpl ASC
     LIMIT 100
   `).bind(plus14).all();

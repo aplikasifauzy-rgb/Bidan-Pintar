@@ -124,9 +124,9 @@ export async function renderLaporanView(container, user) {
       const { bulan, tahun, ym } = getPeriode();
       try {
         const res = await apiFetch(`/api/laporan/export-data?mode=koordinator&bulan=${bulan}&tahun=${tahun}`);
-        exportMultiSheetExcel("PWS_KIA_Gabungan", "Semua_Desa", {
-          Rekap_Semua_Desa: res.rekap_semua_desa || res.rekap_10_desa,
-          Daftar_Risti_Kecamatan: res.daftar_risti_kecamatan,
+        exportMultiSheetExcel("PWS_KIA_Gabungan", res.wilayah || "Semua_Desa", {
+          Rekap_Semua_Desa: res.rekap_semua_desa || res.rekap_10_desa || [],
+          Daftar_Risti_Wilayah: res.daftar_risti_wilayah || res.daftar_risti_kecamatan || [],
         }, ym);
       } catch (err) { showToast(err.message, "error"); }
     };

@@ -14,7 +14,7 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
     container.innerHTML = `
       <div class="toolbar">
         <div>
-          <h2 style="margin:0; color:var(--navy);">Kelola Posyandu — Desa ${esc(user.nama_desa || "Wilayah Anda")}</h2>
+          <h2 style="margin:0; color:var(--navy);">Kelola Posyandu — Desa ${esc(user.nama_desa || "Ciawigajah")}</h2>
           <small style="color:var(--text-muted);">Setiap Ibu Hamil didaftarkan ke Posyandu dan otomatis terpantau hingga menjadi Balita (0–5 Thn)</small>
         </div>
         <button id="btn-new-posyandu" class="btn btn-primary">

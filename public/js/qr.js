@@ -1,15 +1,6 @@
-import { closeModal, esc, openModal, setModalCloseHook, showToast } from "./utils.js";
+import { closeModal, esc, openModal, showToast } from "./utils.js";
 
 let activeScanner = null;
-
-async function stopActiveScanner() {
-  if (activeScanner) {
-    const inst = activeScanner;
-    activeScanner = null;
-    try { await inst.stop(); } catch {}
-    try { inst.clear(); } catch {}
-  }
-}
 
 export function openQrScannerModal(onCodeScanned) {
   openModal("Scan Stiker QR Buku KIA", `
@@ -29,13 +20,21 @@ export function openQrScannerModal(onCodeScanned) {
     </form>
   `);
 
-  setModalCloseHook(() => { stopActiveScanner(); });
+  const stopScanner = async () => {
+    if (activeScanner) {
+      try { await activeScanner.stop(); } catch {}
+      try { activeScanner.clear(); } catch {}
+      activeScanner = null;
+    }
+  };
+
+  document.getElementById("modal-close").addEventListener("click", stopScanner, { once: true });
 
   document.getElementById("form-manual-qr").addEventListener("submit", async (e) => {
     e.preventDefault();
     const kode = document.getElementById("input-manual-qr").value.trim().toUpperCase();
     if (!kode) return;
-    await stopActiveScanner();
+    await stopScanner();
     closeModal();
     onCodeScanned(kode);
   });
@@ -47,7 +46,7 @@ export function openQrScannerModal(onCodeScanned) {
       { fps: 10, qrbox: { width: 220, height: 220 } },
       async (decodedText) => {
         const kode = String(decodedText || "").trim().toUpperCase();
-        await stopActiveScanner();
+        await stopScanner();
         closeModal();
         onCodeScanned(kode);
       },

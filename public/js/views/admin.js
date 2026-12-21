@@ -33,7 +33,7 @@ export async function renderKoordinatorView(container) {
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita</th></tr>
+              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita</th><th>Arsip Kematian</th></tr>
             </thead>
             <tbody>
               ${desa.map((d) => `
@@ -45,6 +45,7 @@ export async function renderKoordinatorView(container) {
                   <td>${d.ibu_risti > 0 ? `<span class="badge badge-red">${d.ibu_risti}</span>` : "0"}</td>
                   <td>${d.total_persalinan}</td>
                   <td>${d.balita_aktif}</td>
+                  <td>${(Number(d.ibu_meninggal || 0) + Number(d.balita_meninggal || 0)) > 0 ? `<span class="badge badge-red">Ibu: ${d.ibu_meninggal || 0} / Anak: ${d.balita_meninggal || 0}</span>` : `<span class="badge badge-green">0</span>`}</td>
                 </tr>
               `).join("")}
             </tbody>

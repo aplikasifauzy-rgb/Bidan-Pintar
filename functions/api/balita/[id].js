@@ -42,9 +42,6 @@ export async function onRequestDelete({ params, data, env }) {
   }
 
   const usiaBulan = calcUsiaBulan(anak.tgl_lahir);
-  if (usiaBulan < 60 && data.session.role !== "super_admin") {
-    return jsonResponse({ error: `Usia anak baru ${usiaBulan} bulan. Penghapusan reguler hanya untuk anak usia >= 5 tahun (60 bulan).` }, 400);
-  }
 
   await env.DB.batch([
     env.DB.prepare("DELETE FROM penimbangan WHERE anak_id = ?").bind(anakId),
@@ -52,5 +49,5 @@ export async function onRequestDelete({ params, data, env }) {
     env.DB.prepare("DELETE FROM anak WHERE id = ?").bind(anakId),
   ]);
 
-  return jsonResponse({ ok: true, message: `Data anak ${anak.nama_anak} (usia ${usiaBulan} bln) berhasil dihapus.` });
+  return jsonResponse({ ok: true, message: `Data balita ${anak.nama_anak} (usia ${usiaBulan} bln) berhasil dihapus.` });
 }

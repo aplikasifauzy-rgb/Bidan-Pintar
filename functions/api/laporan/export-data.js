@@ -106,7 +106,7 @@ export async function onRequestGet({ request, data, env }) {
   const ibuHamilMapped = (ibuHamil.results || []).map((r) => ({
     ...r,
     usia_kehamilan_minggu: calcUsiaKehamilanMinggu(r.hpht, today),
-    status_risti: r.is_risti ? "RISTI" : "Normal",
+    status_risti: r.is_risti ? "RESTI" : "Normal",
   }));
 
   const balitaMapped = (balitaGizi.results || []).map((r) => ({
@@ -118,7 +118,7 @@ export async function onRequestGet({ request, data, env }) {
     { Indikator: "Wilayah", Nilai: desaInfo?.nama_desa || "Kecamatan Beber" },
     { Indikator: "Periode Laporan", Nilai: ym },
     { Indikator: "Total Ibu Hamil Aktif", Nilai: ibuHamilMapped.length },
-    { Indikator: "Ibu Hamil Risiko Tinggi (Risti)", Nilai: ibuHamilMapped.filter((x) => x.is_risti).length },
+    { Indikator: "Ibu Hamil Risiko Tinggi (Resti)", Nilai: ibuHamilMapped.filter((x) => x.is_risti).length },
     { Indikator: "Total Persalinan Tercatat", Nilai: (persalinanNifas.results || []).length },
     { Indikator: "Total Balita Aktif (0-5 Thn)", Nilai: balitaMapped.length },
     { Indikator: "Balita Peringatan Dini Gizi/Stunting", Nilai: balitaMapped.filter((x) => x.status_gizi_terakhir !== "Normal").length },

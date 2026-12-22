@@ -91,7 +91,7 @@ export async function renderLaporanView(container, user) {
         </button>
         ${isKoordOrAdmin ? `
           <button id="btn-dl-pws-koord" class="btn btn-primary">
-            <i data-lucide="layers"></i> Unduh Rekap Semua Desa &amp; Daftar Risti
+            <i data-lucide="layers"></i> Unduh Rekap Semua Desa &amp; Daftar Resti
           </button>
         ` : ""}
       </div>
@@ -174,7 +174,7 @@ export async function renderLaporanView(container, user) {
         const res = await apiFetch(`/api/laporan/export-data?mode=koordinator&bulan=${bulan}&tahun=${tahun}`);
         exportMultiSheetExcel("PWS_KIA_Gabungan", res.wilayah || "Semua_Desa", {
           Rekap_Semua_Desa: res.rekap_semua_desa || res.rekap_10_desa || [],
-          Daftar_Risti_Wilayah: res.daftar_risti_wilayah || res.daftar_risti_kecamatan || [],
+          Daftar_Resti_Wilayah: res.daftar_risti_wilayah || res.daftar_risti_kecamatan || [],
         }, ym);
       } catch (err) { showToast(err.message, "error"); }
     };

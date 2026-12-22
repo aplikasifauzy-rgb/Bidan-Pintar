@@ -1,9 +1,3 @@
--- ============================================================================
--- BIDAN PINTAR v3 - Skema Database Cloudflare D1 (SQLite)
--- 100% Siap Copy-Paste ke Cloudflare D1 Console (tanpa PRAGMA)
--- Multi-Tenant 10 Desa Kecamatan Beber (Desa Percontohan: Ciawigajah)
--- ============================================================================
-
 CREATE TABLE IF NOT EXISTS desa (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kode_desa TEXT NOT NULL UNIQUE,
@@ -14,7 +8,6 @@ CREATE TABLE IF NOT EXISTS desa (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
 CREATE TABLE IF NOT EXISTS posyandu (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     desa_id INTEGER NOT NULL,
@@ -27,7 +20,6 @@ CREATE TABLE IF NOT EXISTS posyandu (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (desa_id) REFERENCES desa(id) ON DELETE CASCADE
 );
-
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
@@ -43,7 +35,6 @@ CREATE TABLE IF NOT EXISTS users (
     FOREIGN KEY (desa_id) REFERENCES desa(id),
     FOREIGN KEY (posyandu_id) REFERENCES posyandu(id)
 );
-
 CREATE TABLE IF NOT EXISTS ibu (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kode_qr TEXT NOT NULL UNIQUE,
@@ -76,7 +67,6 @@ CREATE TABLE IF NOT EXISTS ibu (
     FOREIGN KEY (desa_id) REFERENCES desa(id),
     FOREIGN KEY (posyandu_id) REFERENCES posyandu(id)
 );
-
 CREATE TABLE IF NOT EXISTS riwayat_pindah_desa (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ibu_id INTEGER NOT NULL,
@@ -90,7 +80,6 @@ CREATE TABLE IF NOT EXISTS riwayat_pindah_desa (
     FOREIGN KEY (desa_asal_id) REFERENCES desa(id),
     FOREIGN KEY (desa_tujuan_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS kehamilan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ibu_id INTEGER NOT NULL,
@@ -104,13 +93,13 @@ CREATE TABLE IF NOT EXISTS kehamilan (
     faktor_risti TEXT,
     is_risti INTEGER NOT NULL DEFAULT 0,
     jadwal_kontrol_berikutnya TEXT,
+    k_monitor_json TEXT DEFAULT '{}',
     status_aktif INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS anc (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kehamilan_id INTEGER NOT NULL,
@@ -137,7 +126,6 @@ CREATE TABLE IF NOT EXISTS anc (
     FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS persalinan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kehamilan_id INTEGER NOT NULL,
@@ -156,7 +144,6 @@ CREATE TABLE IF NOT EXISTS persalinan (
     FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS nifas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     persalinan_id INTEGER NOT NULL,
@@ -180,7 +167,6 @@ CREATE TABLE IF NOT EXISTS nifas (
     FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS anak (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ibu_id INTEGER NOT NULL,
@@ -209,7 +195,6 @@ CREATE TABLE IF NOT EXISTS anak (
     FOREIGN KEY (desa_id) REFERENCES desa(id),
     FOREIGN KEY (posyandu_id) REFERENCES posyandu(id)
 );
-
 CREATE TABLE IF NOT EXISTS penimbangan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     anak_id INTEGER NOT NULL,
@@ -231,12 +216,13 @@ CREATE TABLE IF NOT EXISTS penimbangan (
     FOREIGN KEY (desa_id) REFERENCES desa(id),
     FOREIGN KEY (posyandu_id) REFERENCES posyandu(id)
 );
-
 CREATE TABLE IF NOT EXISTS imunisasi (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     anak_id INTEGER NOT NULL,
     desa_id INTEGER NOT NULL,
     jenis_vaksin TEXT NOT NULL,
+    fungsi TEXT,
+    usia_bulan INTEGER DEFAULT 0,
     tgl_jadwal TEXT NOT NULL,
     tgl_pemberian TEXT,
     status TEXT NOT NULL DEFAULT 'belum' CHECK (status IN ('belum', 'sudah')),
@@ -246,7 +232,6 @@ CREATE TABLE IF NOT EXISTS imunisasi (
     FOREIGN KEY (anak_id) REFERENCES anak(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
 CREATE TABLE IF NOT EXISTS keluhan_warga (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ibu_id INTEGER NOT NULL,
@@ -262,44 +247,32 @@ CREATE TABLE IF NOT EXISTS keluhan_warga (
     FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
     FOREIGN KEY (desa_id) REFERENCES desa(id)
 );
-
--- INDEX WAJIB UNTUK OPTIMASI KUOTA GRATIS CLOUDFLARE D1
 CREATE INDEX IF NOT EXISTS idx_posyandu_desa ON posyandu(desa_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_users_desa ON users(desa_id, posyandu_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
-
 CREATE INDEX IF NOT EXISTS idx_ibu_desa_aktif ON ibu(desa_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_ibu_posyandu_aktif ON ibu(posyandu_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_ibu_kode_qr ON ibu(kode_qr);
 CREATE INDEX IF NOT EXISTS idx_ibu_nik ON ibu(nik);
 CREATE INDEX IF NOT EXISTS idx_ibu_verifikasi ON ibu(desa_id, status_verifikasi, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_ibu_dummy ON ibu(is_dummy);
-
 CREATE INDEX IF NOT EXISTS idx_kehamilan_desa_aktif ON kehamilan(desa_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_kehamilan_ibu ON kehamilan(ibu_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_kehamilan_risti_hpl ON kehamilan(desa_id, is_risti, hpl);
-
 CREATE INDEX IF NOT EXISTS idx_anc_kehamilan ON anc(kehamilan_id, tgl_periksa);
 CREATE INDEX IF NOT EXISTS idx_anc_desa ON anc(desa_id, tgl_periksa);
-
 CREATE INDEX IF NOT EXISTS idx_persalinan_desa ON persalinan(desa_id, tgl_persalinan);
 CREATE INDEX IF NOT EXISTS idx_nifas_desa_status ON nifas(desa_id, status_kunjungan, tgl_jadwal);
 CREATE INDEX IF NOT EXISTS idx_nifas_ibu ON nifas(ibu_id, tgl_jadwal);
-
 CREATE INDEX IF NOT EXISTS idx_anak_desa_aktif ON anak(desa_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_anak_posyandu_aktif ON anak(posyandu_id, status_aktif);
 CREATE INDEX IF NOT EXISTS idx_anak_ibu ON anak(ibu_id, status_aktif);
-
 CREATE INDEX IF NOT EXISTS idx_penimbangan_anak ON penimbangan(anak_id, tgl_timbang);
 CREATE INDEX IF NOT EXISTS idx_penimbangan_desa ON penimbangan(desa_id, posyandu_id, tgl_timbang);
-
 CREATE INDEX IF NOT EXISTS idx_imunisasi_anak ON imunisasi(anak_id, status, tgl_jadwal);
 CREATE INDEX IF NOT EXISTS idx_imunisasi_desa ON imunisasi(desa_id, status, tgl_jadwal);
-
 CREATE INDEX IF NOT EXISTS idx_keluhan_desa_status ON keluhan_warga(desa_id, status, tingkat);
 CREATE INDEX IF NOT EXISTS idx_keluhan_ibu ON keluhan_warga(ibu_id, created_at);
-
--- 14. Laporan Bulanan Posyandu (Imunisasi, Indikator Kemandirian, Penimbangan)
 CREATE TABLE IF NOT EXISTS laporan_posyandu (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     desa_id INTEGER NOT NULL,
@@ -317,3 +290,15 @@ CREATE TABLE IF NOT EXISTS laporan_posyandu (
 );
 CREATE INDEX IF NOT EXISTS idx_lap_pos_desa_periode ON laporan_posyandu(desa_id, tahun, bulan, jenis);
 CREATE INDEX IF NOT EXISTS idx_lap_pos_posyandu ON laporan_posyandu(posyandu_id, tahun, bulan);
+CREATE TABLE IF NOT EXISTS master_imunisasi (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    desa_id INTEGER NOT NULL DEFAULT 0,
+    nama_vaksin TEXT NOT NULL,
+    fungsi TEXT NOT NULL,
+    usia_bulan INTEGER NOT NULL DEFAULT 0,
+    urutan INTEGER NOT NULL DEFAULT 1,
+    status_aktif INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_master_imunisasi_desa ON master_imunisasi(desa_id, status_aktif, usia_bulan);

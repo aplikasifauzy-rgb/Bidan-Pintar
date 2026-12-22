@@ -121,7 +121,7 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
                 Layanan digital pemantauan Kesehatan Ibu &amp; Anak (KIA) terpadu untuk Ibu, Kader Posyandu, dan Bidan Desa.
               </p>
               <div class="hero-pills">
-                <span class="hero-pill"><i data-lucide="heart-pulse"></i> Pantau Kehamilan &amp; Risti</span>
+                <span class="hero-pill"><i data-lucide="heart-pulse"></i> Pantau Kehamilan &amp; Resti</span>
                 <span class="hero-pill"><i data-lucide="qr-code"></i> Buku KIA Digital &amp; QR</span>
                 <span class="hero-pill"><i data-lucide="smartphone"></i> Siap Pasang di HP</span>
               </div>
@@ -279,12 +279,20 @@ async function openRegisterModal(turnstileSiteKey) {
 
   let turnstileToken = "";
 
-  openModal("Pendaftaran Mandiri Warga / Ibu", `
+  openModal("Pendaftaran Mandiri — Ibu Hamil atau Balita", `
     <div class="alert alert-gold">
       <i data-lucide="shield-alert"></i>
-      <div>Data pendaftaran akan masuk ke antrean <strong>Menunggu Verifikasi Bidan Desa</strong> dan otomatis terhubung ke Posyandu pilihan Anda.</div>
+      <div>Pilih jenis pendaftaran di bawah. Jika bayi sudah lahir, pilih <strong>Bayi / Balita</strong> agar jadwal imunisasi otomatis dibuat.</div>
     </div>
     <form id="form-register-warga" class="form-grid cols-2">
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label>Jenis Pendaftaran *</label>
+        <div class="tabs" style="margin-bottom:0;">
+          <button type="button" id="reg-mode-hamil" class="tab-btn active"><i data-lucide="heart-handshake"></i> Ibu Hamil</button>
+          <button type="button" id="reg-mode-balita" class="tab-btn"><i data-lucide="baby"></i> Bayi / Balita (Sudah Lahir)</button>
+        </div>
+        <input type="hidden" name="tipe_daftar" id="reg-tipe-daftar" value="hamil" />
+      </div>
       <div class="form-group">
         <label>NIK Ibu (16 Digit) *</label>
         <input name="nik" class="form-control" inputmode="numeric" minlength="16" maxlength="16" required placeholder="320912..." />
@@ -328,14 +336,33 @@ async function openRegisterModal(turnstileSiteKey) {
           <option>Belum Tahu</option><option>A</option><option>B</option><option>AB</option><option>O</option>
         </select>
       </div>
-      <div class="form-group">
+      <div class="form-group reg-hamil-only">
         <label>Kehamilan Ke-</label>
         <input name="kehamilan_ke" type="number" min="1" value="1" class="form-control" />
       </div>
-      <div class="form-group">
+      <div class="form-group reg-hamil-only">
         <label>HPHT (Hari Pertama Haid Terakhir)</label>
         <input name="hpht" id="reg-hpht" type="date" class="form-control" />
         <small id="reg-hpl-preview" style="color:var(--navy); font-weight:600;"></small>
+      </div>
+      <div class="form-group reg-balita-only hidden">
+        <label>Nama Lengkap Bayi / Balita *</label>
+        <input name="nama_anak" id="reg-nama-anak" class="form-control" placeholder="Nama lengkap anak" />
+      </div>
+      <div class="form-group reg-balita-only hidden">
+        <label>Tanggal Lahir Bayi / Balita *</label>
+        <input name="tgl_lahir_anak" id="reg-tgl-anak" type="date" class="form-control" />
+      </div>
+      <div class="form-group reg-balita-only hidden">
+        <label>Jenis Kelamin Anak</label>
+        <select name="jenis_kelamin_anak" class="form-control">
+          <option value="L">Laki-laki</option>
+          <option value="P">Perempuan</option>
+        </select>
+      </div>
+      <div class="form-group reg-balita-only hidden">
+        <label>Berat Lahir (kg, opsional)</label>
+        <input name="bb_lahir_kg" type="number" step="0.05" class="form-control" placeholder="Contoh: 3.1" />
       </div>
       <div class="form-group">
         <label>Tipe Kontak WhatsApp</label>
@@ -370,6 +397,20 @@ async function openRegisterModal(turnstileSiteKey) {
     pSel.innerHTML = `<option value="">-- Pilih Posyandu --</option>` +
       (pRes.data || []).map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
   });
+
+  const setRegMode = (mode) => {
+    document.getElementById("reg-tipe-daftar").value = mode;
+    document.getElementById("reg-mode-hamil").classList.toggle("active", mode === "hamil");
+    document.getElementById("reg-mode-balita").classList.toggle("active", mode === "balita");
+    document.querySelectorAll(".reg-hamil-only").forEach((el) => el.classList.toggle("hidden", mode !== "hamil"));
+    document.querySelectorAll(".reg-balita-only").forEach((el) => el.classList.toggle("hidden", mode !== "balita"));
+    const na = document.getElementById("reg-nama-anak");
+    const ta = document.getElementById("reg-tgl-anak");
+    if (na) na.required = (mode === "balita");
+    if (ta) ta.required = (mode === "balita");
+  };
+  document.getElementById("reg-mode-hamil").onclick = () => setRegMode("hamil");
+  document.getElementById("reg-mode-balita").onclick = () => setRegMode("balita");
 
   const hphtInput = document.getElementById("reg-hpht");
   hphtInput.addEventListener("change", () => {

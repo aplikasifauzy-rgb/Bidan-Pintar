@@ -10,7 +10,7 @@ export async function renderKoordinatorView(container) {
     const risti = data.daftar_risti || [];
 
     const totHamil = desa.reduce((s, d) => s + Number(d.ibu_hamil_aktif || 0), 0);
-    const totRisti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
+    const totResti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
     const totBalita = desa.reduce((s, d) => s + Number(d.balita_aktif || 0), 0);
     const aktifCount = desa.filter((d) => d.aktif).length;
 
@@ -25,7 +25,7 @@ export async function renderKoordinatorView(container) {
       <div class="kpi-grid">
         <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${aktifCount}/${desa.length}</div><div class="kpi-label">Desa Aktif</div></div></div>
         <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="users"></i></div><div><div class="kpi-value">${totHamil}</div><div class="kpi-label">Ibu Hamil Aktif</div></div></div>
-        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totRisti}</div><div class="kpi-label">Ibu Risiko Tinggi</div></div></div>
+        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totResti}</div><div class="kpi-label">Ibu Risiko Tinggi</div></div></div>
         <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Total Bayi/Balita</div></div></div>
       </div>
 
@@ -34,7 +34,7 @@ export async function renderKoordinatorView(container) {
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Risti</th><th>Persalinan</th><th>Balita</th><th>Arsip Kematian</th></tr>
+              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Resti</th><th>Persalinan</th><th>Balita</th><th>Arsip Kematian</th></tr>
             </thead>
             <tbody>
               ${desa.map((d) => `
@@ -55,7 +55,7 @@ export async function renderKoordinatorView(container) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Risti) (${risti.length})</h3>
+        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Resti) (${risti.length})</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Desa</th><th>Ibu &amp; Kode QR</th><th>HPL</th><th>Faktor Risiko</th></tr></thead>
@@ -67,7 +67,7 @@ export async function renderKoordinatorView(container) {
                   <td>${fmtDate(r.hpl)}</td>
                   <td style="color:var(--red); font-weight:600;">${esc(r.faktor_risti || "HPL <= 14 hari")}</td>
                 </tr>
-              `).join("") || `<tr><td colspan="4" style="text-align:center;">Tidak ada ibu Risti saat ini.</td></tr>`}
+              `).join("") || `<tr><td colspan="4" style="text-align:center;">Tidak ada ibu Resti saat ini.</td></tr>`}
             </tbody>
           </table>
         </div>

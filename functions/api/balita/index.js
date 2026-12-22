@@ -1,5 +1,5 @@
 import { jsonResponse, requireRoles } from "../../_lib/auth.js";
-import { calcUsiaBulan, generateJadwalImunisasi } from "../../_lib/clinical.js";
+import { buildJadwalImunisasiForAnak, calcUsiaBulan } from "../../_lib/clinical.js";
 import { getPagination, resolveTenantDesaId } from "../../_lib/db.js";
 
 export async function onRequestGet({ request, data, env }) {
@@ -100,9 +100,10 @@ export async function onRequestPost({ request, data, env }) {
   ).run();
 
   const anakId = res.meta.last_row_id;
-  const stmts = generateJadwalImunisasi(body.tgl_lahir).map((im) =>
-    env.DB.prepare("INSERT INTO imunisasi (anak_id, desa_id, jenis_vaksin, tgl_jadwal, status) VALUES (?, ?, ?, ?, 'belum')")
-      .bind(anakId, ibu.desa_id, im.jenis_vaksin, im.tgl_jadwal)
+  const jadwal = await buildJadwalImunisasiForAnak(env.DB, ibu.desa_id, body.tgl_lahir);
+  const stmts = jadwal.map((im) =>
+    env.DB.prepare("INSERT INTO imunisasi (anak_id, desa_id, jenis_vaksin, fungsi, usia_bulan, tgl_jadwal, status) VALUES (?, ?, ?, ?, ?, ?, 'belum')")
+      .bind(anakId, ibu.desa_id, im.jenis_vaksin, im.fungsi, im.usia_bulan, im.tgl_jadwal)
   );
   await env.DB.batch(stmts);
 

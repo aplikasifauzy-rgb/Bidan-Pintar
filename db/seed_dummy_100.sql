@@ -1,8 +1,3 @@
--- ============================================================================
--- BIDAN PINTAR v2 - 100 Data Dummy Warga Desa Ciawigajah (is_dummy = 1)
--- Dapat dibersihkan 1-klik kapan saja dari Dashboard Super Admin
--- ============================================================================
-
 INSERT OR IGNORE INTO ibu (id, kode_qr, nik, nama_lengkap, tgl_lahir, nama_suami, desa_id, posyandu_id, dusun, rt, rw, gol_darah, tipe_kontak, no_wa, nama_pemilik_wa, status_verifikasi, status_kia, status_aktif, is_dummy) VALUES (1, 'KIA-00001', '3209124505960001', 'Siti Aminah', '1996-05-05', 'Ahmad Fauzi', 2, 1, 'Dusun Manis', '001', '001', 'B', 'pribadi', '085212340001', NULL, 'terverifikasi', 'hamil', 1, 1);
 INSERT INTO kehamilan (id, ibu_id, desa_id, kehamilan_ke, hpht, hpl, tb_cm, bb_awal_kg, lila_awal_cm, faktor_risti, is_risti, jadwal_kontrol_berikutnya, status_aktif) VALUES (1, 1, 2, 2, '2026-03-26', '2026-12-31', 153, 49, 25.0, 'HPL <= 14 hari', 1, '2026-12-20', 1);
 INSERT INTO anc (kehamilan_id, ibu_id, desa_id, tgl_periksa, usia_kehamilan_minggu, tensi_sistolik, tensi_diastolik, bb_kg, lila_cm, tfu_cm, djj_bpm, hb_gdl, tablet_fe, is_risti, alasan_risti, jadwal_kontrol_berikutnya, petugas_id) VALUES (1, 1, 2, '2026-12-13', 38, 118, 78, 55, 25.2, 33, 141, 11.9, 30, 1, 'HPL <= 14 hari', '2026-12-20', 3);

@@ -2,6 +2,15 @@ import { apiFetch } from "../api.js";
 import { openKmsModal } from "../kms.js";
 import { buildWaLink, closeModal, esc, fmtDate, openModal, refreshIcons, showToast } from "../utils.js";
 
+const K_LABELS = [
+  { key: "K1", range: "0–12 mg", hasReq: true },
+  { key: "K2", range: "13–24 mg", hasReq: false },
+  { key: "K3", range: "25–28 mg", hasReq: false },
+  { key: "K4", range: "29–32 mg", hasReq: false },
+  { key: "K5", range: "33–36 mg", hasReq: true },
+  { key: "K6", range: "37–40 mg", hasReq: false },
+];
+
 export async function renderWargaView(container) {
   container.innerHTML = `<div class="card">Memuat Buku KIA Digital Anda...</div>`;
   try {
@@ -16,7 +25,7 @@ export async function renderWargaView(container) {
       ${ibu.status_verifikasi === "menunggu" ? `
         <div class="alert alert-gold">
           <i data-lucide="clock"></i>
-          <div><strong>Menunggu Verifikasi Bidan Desa:</strong> Profil Anda sudah aktif dan sedang menunggu pengecekan Bidan ${esc(ibu.nama_desa)}.</div>
+          <div><strong>Menunggu Persetujuan Bidan Desa:</strong> Profil Anda sudah aktif dan sedang menunggu verifikasi Bidan ${esc(ibu.nama_desa)}.</div>
         </div>
       ` : ""}
 
@@ -25,7 +34,7 @@ export async function renderWargaView(container) {
           <div>
             <span class="badge badge-gold">${esc(ibu.kode_qr)} • Desa ${esc(ibu.nama_desa)}</span>
             <h2 style="margin:8px 0 4px; color:#fff;">Buku KIA Digital — Ibu ${esc(ibu.nama_lengkap)}</h2>
-            <div style="opacity:0.85; font-size:0.88rem;">
+            <div style="opacity:0.88; font-size:0.88rem;">
               ${esc(ibu.nama_posyandu || ibu.dusun || "-")} • Gol. Darah: <strong>${esc(ibu.gol_darah || "-")}</strong>
             </div>
           </div>
@@ -41,35 +50,59 @@ export async function renderWargaView(container) {
       ${hamil ? `
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="baby"></i></span> Status Kehamilan Saat Ini</h3>
-            ${hamil.is_risti ? `<span class="badge badge-red">Perlu Pemantauan Khusus (Risti)</span>` : `<span class="badge badge-green">Kondisi Terpantau Aman</span>`}
+            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="baby"></i></span> Status Kehamilan &amp; Monitor K1–K6</h3>
+            ${hamil.is_risti ? `<span class="badge badge-red">Perlu Pemantauan Khusus (RESTI)</span>` : `<span class="badge badge-green">Kondisi Terpantau Aman</span>`}
           </div>
           <div class="kpi-grid">
             <div class="kpi-card">
               <div class="icon-badge navy"><i data-lucide="calendar-heart"></i></div>
-              <div><div class="kpi-value">${hamil.usia_kehamilan_minggu} mg</div><div class="kpi-label">Usia Kehamilan</div></div>
+              <div><div class="kpi-value">${hamil.usia_kehamilan_minggu} mg</div><div class="kpi-label">Usia Hamil (${esc(hamil.kategori_k || "K1")})</div></div>
             </div>
             <div class="kpi-card">
               <div class="icon-badge gold"><i data-lucide="calendar-check"></i></div>
-              <div><div class="kpi-value" style="font-size:1.1rem;">${fmtDate(hamil.hpl)}</div><div class="kpi-label">Estimasi HPL</div></div>
+              <div><div class="kpi-value" style="font-size:1.05rem;">${fmtDate(hamil.hpl)}</div><div class="kpi-label">Estimasi HPL</div></div>
             </div>
             <div class="kpi-card">
               <div class="icon-badge green"><i data-lucide="clock"></i></div>
-              <div><div class="kpi-value" style="font-size:1.1rem;">${fmtDate(hamil.jadwal_kontrol_berikutnya)}</div><div class="kpi-label">Jadwal Kontrol</div></div>
+              <div><div class="kpi-value" style="font-size:1.05rem;">${fmtDate(hamil.jadwal_kontrol_berikutnya)}</div><div class="kpi-label">Jadwal Kontrol</div></div>
             </div>
             <div class="kpi-card">
               <div class="icon-badge navy"><i data-lucide="activity"></i></div>
               <div><div class="kpi-value">${anc.length}x</div><div class="kpi-label">Riwayat ANC</div></div>
             </div>
           </div>
+
+          <h4 style="margin:8px 0; color:var(--navy);">Progres Kunjungan K1–K6 (Wajib Puskes, Lab &amp; USG pada K1 &amp; K5)</h4>
+          <div class="k-grid-cards">
+            ${K_LABELS.map((item) => {
+              const st = hamil.k_monitor?.[item.key] || {};
+              const isCurrent = hamil.kategori_k === item.key;
+              return `
+                <div class="k-card ${st.done ? "done" : ""} ${isCurrent ? "current" : ""}">
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>${item.key} <small>(${item.range})</small></strong>
+                    <span class="badge ${st.done ? "badge-green" : (isCurrent ? "badge-gold" : "badge-navy")}">${st.done ? "Sudah ✓" : (isCurrent ? "Fase Ini" : "Belum")}</span>
+                  </div>
+                  ${item.hasReq ? `
+                    <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
+                      <span class="badge ${st.puskes ? "badge-green" : "badge-gold"}">${st.puskes ? "✓" : "○"} Puskes</span>
+                      <span class="badge ${st.lab ? "badge-green" : "badge-gold"}">${st.lab ? "✓" : "○"} Lab</span>
+                      <span class="badge ${st.usg ? "badge-green" : "badge-gold"}">${st.usg ? "✓" : "○"} USG</span>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+
           ${anc.length > 0 ? `
-            <h4 style="margin:8px 0; color:var(--navy);">Riwayat Pemeriksaan ANC Terakhir</h4>
+            <h4 style="margin:12px 0 8px; color:var(--navy);">Riwayat Pemeriksaan ANC Terakhir</h4>
             <div class="mobile-card-list">
               ${anc.map((a) => `
                 <div class="record-card ${a.is_risti ? "risti" : ""}">
                   <div class="record-card-top">
                     <strong>${fmtDate(a.tgl_periksa)} (UK ${a.usia_kehamilan_minggu || "-"} mg)</strong>
-                    ${a.is_risti ? `<span class="badge badge-red">Risti</span>` : `<span class="badge badge-green">Normal</span>`}
+                    ${a.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Normal</span>`}
                   </div>
                   <div style="font-size:0.88rem; color:var(--text-muted);">
                     Tensi: <strong>${a.tensi_sistolik || "-"}/${a.tensi_diastolik || "-"}</strong> •
@@ -107,30 +140,55 @@ export async function renderWargaView(container) {
       ${anak.length > 0 ? `
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title"><span class="icon-badge green"><i data-lucide="smile"></i></span> Tumbuh Kembang (KMS) &amp; Imunisasi Anak</h3>
+            <h3 class="card-title"><span class="icon-badge green"><i data-lucide="syringe"></i></span> Pantauan Imunisasi &amp; Tumbuh Kembang Anak</h3>
           </div>
-          ${anak.map((a) => `
-            <div class="record-card" style="margin-bottom:12px;">
-              <div class="record-card-top">
-                <div>
-                  <strong>${esc(a.nama_anak)}</strong> (${a.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"})<br>
-                  <small>Lahir ${fmtDate(a.tgl_lahir)} • Usia ${a.usia_bulan} bulan</small>
+          ${anak.map((a) => {
+            const belumIm = (a.imunisasi || []).filter((im) => im.status !== "sudah");
+            const sudahIm = (a.imunisasi || []).filter((im) => im.status === "sudah");
+            return `
+              <div class="record-card" style="margin-bottom:14px;">
+                <div class="record-card-top">
+                  <div>
+                    <strong style="font-size:1.05rem;">${esc(a.nama_anak)}</strong> (${a.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"})<br>
+                    <small>Lahir ${fmtDate(a.tgl_lahir)} • Usia <strong>${a.usia_bulan} bulan</strong></small>
+                  </div>
+                  <span class="badge badge-navy">Sudah ${sudahIm.length}/${(a.imunisasi || []).length} Imunisasi</span>
                 </div>
-                <span class="badge ${a.is_stunting_alert ? "badge-red" : "badge-green"}">${esc(a.status_gizi_terakhir || "Normal")}</span>
+
+                <div style="margin-top:8px;">
+                  <strong style="color:var(--navy);">Tinggal Imunisasi Berikut (${belumIm.length}):</strong>
+                  ${belumIm.length === 0 ? `<div class="alert alert-green" style="margin-top:6px;">Selamat! Imunisasi ananda sudah lengkap semua.</div>` : `
+                    <div class="mobile-card-list" style="margin-top:6px;">
+                      ${belumIm.map((im) => `
+                        <div style="padding:8px 10px; border-radius:10px; background:var(--gold-soft); border:1px solid var(--gold-border);">
+                          <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                            <strong>${esc(im.jenis_vaksin)}</strong>
+                            <span class="badge badge-navy">Usia ${Number(im.usia_bulan || 0)} bln • ${fmtDate(im.tgl_jadwal)}</span>
+                          </div>
+                          ${im.fungsi ? `<div style="font-size:0.82rem; color:var(--navy); margin-top:2px;">Manfaat: ${esc(im.fungsi)}</div>` : ""}
+                        </div>
+                      `).join("")}
+                    </div>
+                  `}
+                </div>
+
+                ${sudahIm.length > 0 ? `
+                  <div style="margin-top:8px; font-size:0.84rem;">
+                    <strong style="color:var(--green);">Sudah Diberikan (${sudahIm.length}):</strong>
+                    <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+                      ${sudahIm.map((im) => `<span class="badge badge-green">✓ ${esc(im.jenis_vaksin)} (${fmtDate(im.tgl_pemberian)})</span>`).join("")}
+                    </div>
+                  </div>
+                ` : ""}
+
+                <div class="record-card-actions" style="margin-top:10px;">
+                  <button class="btn btn-primary btn-sm btn-warga-kms" data-id="${a.id}">
+                    <i data-lucide="trending-up"></i> Lihat Grafik KMS
+                  </button>
+                </div>
               </div>
-              <div style="font-size:0.86rem; margin-top:6px;">
-                <strong>Jadwal Imunisasi Terdekat:</strong>
-                ${(a.imunisasi || []).filter((im) => im.status === "belum").slice(0, 3).map((im) =>
-                  `<span class="badge badge-gold" style="margin:2px;">${esc(im.jenis_vaksin)} (${fmtDate(im.tgl_jadwal)})</span>`
-                ).join("") || `<span class="badge badge-green">Imunisasi Dasar Lengkap</span>`}
-              </div>
-              <div class="record-card-actions">
-                <button class="btn btn-primary btn-sm btn-warga-kms" data-id="${a.id}">
-                  <i data-lucide="trending-up"></i> Lihat Grafik KMS Interaktif
-                </button>
-              </div>
-            </div>
-          `).join("")}
+            `;
+          }).join("")}
         </div>
       ` : ""}
 
@@ -181,7 +239,7 @@ export async function renderWargaView(container) {
             <select name="tingkat" class="form-control">
               <option value="ringan">Ringan (Konsultasi Biasa)</option>
               <option value="sedang">Sedang (Perlu Diperiksa)</option>
-              <option value="bahaya">BAHAYA / DARURAT (Masuk Radar Merah Bidan)</option>
+              <option value="bahaya">BAHAYA / DARURAT (Masuk Prioritas Merah Bidan)</option>
             </select>
           </div>
           <div class="form-group">
@@ -200,9 +258,7 @@ export async function renderWargaView(container) {
           showToast(res.message, "success");
           closeModal();
           renderWargaView(container);
-        } catch (err) {
-          showToast(err.message, "error");
-        }
+        } catch (err) { showToast(err.message, "error"); }
       };
     };
   } catch (err) {

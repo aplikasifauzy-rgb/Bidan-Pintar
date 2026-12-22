@@ -1,5 +1,5 @@
 import { jsonResponse, requireRoles } from "../../_lib/auth.js";
-import { calcUsiaKehamilanMinggu, detectRistiANC, todayISO } from "../../_lib/clinical.js";
+import { calcUsiaKehamilanMinggu, detectRestiANC, todayISO } from "../../_lib/clinical.js";
 import { resolveTenantDesaId } from "../../_lib/db.js";
 
 export async function onRequestGet({ request, data, env }) {
@@ -43,7 +43,7 @@ export async function onRequestPost({ request, data, env }) {
 
   const tglPeriksa = body.tgl_periksa || todayISO();
   const ukMinggu = calcUsiaKehamilanMinggu(kehamilan.hpht, tglPeriksa);
-  const risti = detectRistiANC({
+  const risti = detectRestiANC({
     tensi_sistolik: body.tensi_sistolik,
     tensi_diastolik: body.tensi_diastolik,
     lila_cm: body.lila_cm,
@@ -80,7 +80,7 @@ export async function onRequestPost({ request, data, env }) {
     data.session.id
   ).run();
 
-  // Sinkronkan status Risti & jadwal kontrol pada tabel kehamilan
+  // Sinkronkan status Resti & jadwal kontrol pada tabel kehamilan
   await env.DB.prepare(`
     UPDATE kehamilan
     SET is_risti = ?,

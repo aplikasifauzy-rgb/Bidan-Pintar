@@ -1,5 +1,5 @@
 import { jsonResponse, requireRoles } from "../../_lib/auth.js";
-import { calcHPL, calcUsiaKehamilanMinggu, calcUsiaBulan } from "../../_lib/clinical.js";
+import { calcHPL, calcUsiaKehamilanMinggu, calcUsiaBulan, getKategoriK, parseKMonitor } from "../../_lib/clinical.js";
 
 export async function onRequestGet({ params, data, env }) {
   const err = requireRoles(data.session, ["super_admin", "bidan_koordinator", "bidan_desa", "kader_posyandu", "warga"]);
@@ -30,10 +30,10 @@ export async function onRequestGet({ params, data, env }) {
   const kehamilanRes = await env.DB.prepare(
     "SELECT * FROM kehamilan WHERE ibu_id = ? ORDER BY status_aktif DESC, id DESC"
   ).bind(ibuId).all();
-  const kehamilan = (kehamilanRes.results || []).map((k) => ({
-    ...k,
-    usia_kehamilan_minggu: calcUsiaKehamilanMinggu(k.hpht),
-  }));
+  const kehamilan = (kehamilanRes.results || []).map((k) => {
+    const uk = calcUsiaKehamilanMinggu(k.hpht);
+    return { ...k, usia_kehamilan_minggu: uk, kategori_k: getKategoriK(uk), k_monitor: parseKMonitor(k.k_monitor_json) };
+  });
 
   const ancRes = await env.DB.prepare(
     "SELECT * FROM anc WHERE ibu_id = ? ORDER BY tgl_periksa DESC, id DESC LIMIT 30"
@@ -210,4 +210,38 @@ export async function onRequestPut({ params, request, data, env }) {
   }
 
   return jsonResponse({ ok: true, message: "Profil ibu berhasil diperbarui." });
+}
+
+
+export async function onRequestDelete({ params, data, env }) {
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa"]);
+  if (err) return err;
+
+  const ibuId = Number(params.id);
+  if (!ibuId) return jsonResponse({ error: "ID ibu tidak valid." }, 400);
+
+  const existing = await env.DB.prepare("SELECT id, nama_lengkap, desa_id FROM ibu WHERE id = ?").bind(ibuId).first();
+  if (!existing) return jsonResponse({ error: "Data ibu tidak ditemukan." }, 404);
+
+  if (data.session.role === "bidan_desa" && Number(existing.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk desa lain." }, 403);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM keluhan_warga WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM imunisasi WHERE anak_id IN (SELECT id FROM anak WHERE ibu_id = ?)").bind(ibuId),
+    env.DB.prepare("DELETE FROM penimbangan WHERE anak_id IN (SELECT id FROM anak WHERE ibu_id = ?)").bind(ibuId),
+    env.DB.prepare("DELETE FROM anak WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM nifas WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM persalinan WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM anc WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM kehamilan WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM riwayat_pindah_desa WHERE ibu_id = ?").bind(ibuId),
+    env.DB.prepare("DELETE FROM ibu WHERE id = ?").bind(ibuId),
+  ]);
+
+  return jsonResponse({
+    ok: true,
+    message: `Data Ibu ${existing.nama_lengkap} beserta seluruh riwayat terkait berhasil dihapus.`,
+  });
 }

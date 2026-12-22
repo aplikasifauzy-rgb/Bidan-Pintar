@@ -1,7 +1,3 @@
--- ============================================================================
--- BIDAN PINTAR v6 - Seed Master Awal (Desa + 6 Posyandu Ciawigajah + Petugas)
--- ============================================================================
-
 INSERT OR IGNORE INTO desa (id, kode_desa, nama_desa, aktif, nama_bidan_pj, no_wa_bidan) VALUES
 (1,  '3209122001', 'Beber',        0, 'Bidan Desa Beber',          '081200000001'),
 (2,  '3209122002', 'Ciawigajah',   1, 'Bella Lutviani, A.Md.Keb',  '081234567890'),
@@ -13,7 +9,6 @@ INSERT OR IGNORE INTO desa (id, kode_desa, nama_desa, aktif, nama_bidan_pj, no_w
 (8,  '3209122008', 'Sindanghayu',  0, 'Bidan Desa Sindanghayu',    '081200000008'),
 (9,  '3209122009', 'Sindangkasih', 0, 'Bidan Desa Sindangkasih',   '081200000009'),
 (10, '3209122010', 'Wanayasa',     0, 'Bidan Desa Wanayasa',       '081200000010');
-
 INSERT OR IGNORE INTO posyandu (id, desa_id, nama_posyandu, dusun, jadwal_rutin, nama_kader_pj, no_wa_kader, status_aktif) VALUES
 (1, 2, 'ANGGREK',    'Blok 1', 'Tanggal 5 setiap bulan',  'Kader Anggrek',    '081311112221', 1),
 (2, 2, 'DAHLIA',     'Blok 2', 'Tanggal 8 setiap bulan',  'Kader Dahlia',     '081311112222', 1),
@@ -21,7 +16,6 @@ INSERT OR IGNORE INTO posyandu (id, desa_id, nama_posyandu, dusun, jadwal_rutin,
 (4, 2, 'MELATI',     'Blok 4', 'Tanggal 12 setiap bulan', 'Kader Melati',     '081311112224', 1),
 (5, 2, 'NUSA INDAH', 'Blok 5', 'Tanggal 15 setiap bulan', 'Kader Nusa Indah', '081311112225', 1),
 (6, 2, 'ROSE',       'Blok 6', 'Tanggal 18 setiap bulan', 'Kader Rose',       '081311112226', 1);
-
 INSERT OR IGNORE INTO users (id, username, no_hp, nama_lengkap, password_hash, role, desa_id, posyandu_id, status_aktif) VALUES
 (1, 'superadmin',     '081100000001', 'Super Admin',                  'plain:admin12345', 'super_admin',       NULL, NULL, 1),
 (2, 'koordinator',    '081100000002', 'Bidan Koordinator Puskesmas',  'plain:abc12345',   'bidan_koordinator', NULL, NULL, 1),

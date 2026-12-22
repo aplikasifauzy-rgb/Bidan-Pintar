@@ -91,3 +91,34 @@ export async function onRequestPut({ request, data, env }) {
 
   return jsonResponse({ ok: true, message: "Data posyandu berhasil diperbarui." });
 }
+
+
+export async function onRequestDelete({ request, data, env }) {
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa"]);
+  if (err) return err;
+
+  const url = new URL(request.url);
+  const id = Number(url.searchParams.get("id"));
+  if (!id) return jsonResponse({ error: "Parameter id posyandu wajib diisi." }, 400);
+
+  const pos = await env.DB.prepare("SELECT id, desa_id, nama_posyandu FROM posyandu WHERE id = ?").bind(id).first();
+  if (!pos) return jsonResponse({ error: "Posyandu tidak ditemukan." }, 404);
+
+  if (data.session.role === "bidan_desa" && Number(pos.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Anda hanya dapat menghapus Posyandu di desa Anda sendiri." }, 403);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM laporan_posyandu WHERE posyandu_id = ?").bind(id),
+    env.DB.prepare("UPDATE users SET posyandu_id = NULL WHERE posyandu_id = ?").bind(id),
+    env.DB.prepare("UPDATE ibu SET posyandu_id = NULL WHERE posyandu_id = ?").bind(id),
+    env.DB.prepare("UPDATE anak SET posyandu_id = NULL WHERE posyandu_id = ?").bind(id),
+    env.DB.prepare("UPDATE penimbangan SET posyandu_id = NULL WHERE posyandu_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM posyandu WHERE id = ?").bind(id),
+  ]);
+
+  return jsonResponse({
+    ok: true,
+    message: `Posyandu ${pos.nama_posyandu} berhasil dihapus.`,
+  });
+}

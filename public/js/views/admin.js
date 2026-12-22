@@ -182,6 +182,7 @@ export async function renderSuperAdminView(container) {
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                       <button class="btn btn-outline btn-sm btn-edit-user" data-id="${u.id}">Edit</button>
                       <button class="btn btn-accent btn-sm btn-reset-user" data-id="${u.id}" data-user="${esc(u.username)}">Reset PW</button>
+                      <button class="btn btn-danger btn-sm btn-del-user" data-id="${u.id}" data-nama="${esc(u.nama_lengkap)}">Hapus</button>
                     </div>
                   </td>
                 </tr>
@@ -195,7 +196,7 @@ export async function renderSuperAdminView(container) {
         <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="map-pin"></i></span> Master Posyandu (${posList.length})</h3>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Desa</th><th>Posyandu</th><th>Dusun</th><th>Kader PJ &amp; WA</th></tr></thead>
+            <thead><tr><th>Desa</th><th>Posyandu</th><th>Dusun</th><th>Kader PJ &amp; WA</th><th>Aksi</th></tr></thead>
             <tbody>
               ${posList.map((p) => `
                 <tr>
@@ -203,6 +204,7 @@ export async function renderSuperAdminView(container) {
                   <td><strong>${esc(p.nama_posyandu)}</strong></td>
                   <td>${esc(p.dusun)}</td>
                   <td>${esc(p.nama_kader_pj || "-")} (${esc(p.no_wa_kader || "-")})</td>
+                  <td><button class="btn btn-danger btn-sm btn-sa-del-pos" data-id="${p.id}" data-nama="${esc(p.nama_posyandu)}">Hapus</button></td>
                 </tr>
               `).join("")}
             </tbody>
@@ -300,6 +302,26 @@ export async function renderSuperAdminView(container) {
       b.onclick = () => {
         const u = users.find((x) => x.id === Number(b.dataset.id));
         if (u) openUserModal(u, desaList, posList, reload);
+      };
+    });
+    container.querySelectorAll(".btn-del-user").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`Hapus permanen akun "${b.dataset.nama}"?`)) return;
+        try {
+          const res = await apiFetch(`/api/master/users?id=${b.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          reload();
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    });
+    container.querySelectorAll(".btn-sa-del-pos").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`Hapus permanen Posyandu "${b.dataset.nama}"?`)) return;
+        try {
+          const res = await apiFetch(`/api/master/posyandu?id=${b.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          reload();
+        } catch (err) { showToast(err.message, "error"); }
       };
     });
     container.querySelectorAll(".btn-reset-user").forEach((b) => {

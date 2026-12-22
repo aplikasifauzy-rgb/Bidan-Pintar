@@ -1,4 +1,5 @@
 import { apiFetch } from "../api.js";
+import { shareExcelBlob } from "../excel.js";
 import { closeModal, esc, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
 
 const NAMA_BULAN = [
@@ -477,14 +478,14 @@ function exportRekapF4Excel(jenis, payload) {
 
   const ws = window.XLSX.utils.aoa_to_sheet(aoa);
   ws["!merges"] = merges;
-  // Set page setup Landscape F4 / Folio (paperSize 14 = Folio 8.5 x 13 in / F4)
+  // Set page setup Rekap Bulanan / Folio (paperSize 14 = Folio 8.5 x 13 in / F4)
   ws["!pageSetup"] = { orientation: "landscape", paperSize: 14, fitToWidth: 1, fitToHeight: 1 };
   ws["!cols"] = [{ wch: 6 }, { wch: 16 }];
   window.XLSX.utils.book_append_sheet(wb, ws, `${namaBulan}_${tahun}`.slice(0, 31));
   const safeDesa = String(desa?.nama_desa || "Desa").replace(/\s+/g, "_");
   const filename = `Rekap_${jenis}_${safeDesa}_${namaBulan}${tahun}_F4.xlsx`;
   window.XLSX.writeFile(wb, filename);
-  showToast(`Excel Landscape F4 (${filename}) berhasil diunduh.`, "success");
+  showToast(`Excel Rekap Bulanan (${filename}) berhasil diunduh.`, "success");
 }
 
 function exportRekapF4Pdf(jenis, payload) {
@@ -524,7 +525,7 @@ function exportRekapF4Pdf(jenis, payload) {
 </head>
 <body>
   <div class="no-print">
-    <button onclick="window.print()" style="padding:8px 16px; background:#0F2540; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Cetak / Simpan PDF (Landscape F4)</button>
+    <button onclick="window.print()" style="padding:8px 16px; background:#0F2540; color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">Cetak / Simpan PDF (Rekap Bulanan)</button>
   </div>
   ${htmlTable}
   <script>setTimeout(() => window.print(), 350);</script>
@@ -565,7 +566,7 @@ export async function renderRekapPosyanduView(container, user) {
     <div class="toolbar">
       <div>
         <h2 style="margin:0; color:var(--navy);">${isKader ? `Input Laporan Bulanan — ${esc(user.nama_posyandu || "Posyandu")}` : "Rekap Bulanan Posyandu (Imunisasi, Kemandirian &amp; Penimbangan)"}</h2>
-        <small style="color:var(--text-muted);">${isKader ? "Isi data bulanan Posyandu Anda lalu simpan. Data dapat diedit kapan saja jika ada perubahan." : "Lihat hasil rekap Posyandu, edit jika perlu koreksi, lalu unduh PDF atau Excel Landscape F4."}</small>
+        <small style="color:var(--text-muted);">${isKader ? "Isi data bulanan Posyandu Anda lalu simpan. Data dapat diedit kapan saja jika ada perubahan." : "Lihat hasil rekap Posyandu, edit jika perlu koreksi, lalu unduh PDF atau Excel Rekap Bulanan."}</small>
       </div>
     </div>
 
@@ -603,8 +604,9 @@ export async function renderRekapPosyanduView(container, user) {
 
       ${!isKader ? `
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          <button id="btn-rp-excel-f4" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Download Excel (Landscape F4)</button>
-          <button id="btn-rp-pdf-f4" class="btn btn-primary btn-sm"><i data-lucide="printer"></i> Download / Cetak PDF (Landscape F4)</button>
+          <button id="btn-rp-excel-f4" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Download Excel (Rekap Bulanan)</button>
+          <button id="btn-rp-pdf-f4" class="btn btn-primary btn-sm"><i data-lucide="printer"></i> Download / Cetak PDF (Rekap Bulanan)</button>
+          <button id="btn-rp-wa-share" class="btn btn-wa btn-sm"><i data-lucide="send"></i> Kirim Excel via WA</button>
         </div>
       ` : ""}
 
@@ -728,6 +730,18 @@ export async function renderRekapPosyanduView(container, user) {
   if (btnXls) btnXls.onclick = () => { if (currentPayload) exportRekapF4Excel(state.jenis, currentPayload); };
   const btnPdf = document.getElementById("btn-rp-pdf-f4");
   if (btnPdf) btnPdf.onclick = () => { if (currentPayload) exportRekapF4Pdf(state.jenis, currentPayload); };
+  const btnWa = document.getElementById("btn-rp-wa-share");
+  if (btnWa) btnWa.onclick = async () => {
+    if (!currentPayload || !window.XLSX) return;
+    const { desa, bulan, tahun, items } = currentPayload;
+    const namaBulan = NAMA_BULAN[bulan - 1] || String(bulan);
+    const safeDesa = String(desa?.nama_desa || "Desa").replace(/\s+/g, "_");
+    const wb = window.XLSX.utils.book_new();
+    const rows = items.map((it, idx) => ({ No: idx + 1, Posyandu: it.nama_posyandu, ...it.data }));
+    const ws = window.XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: "Belum ada data" }]);
+    window.XLSX.utils.book_append_sheet(wb, ws, `${namaBulan}_${tahun}`.slice(0, 31));
+    await shareExcelBlob(wb, `Rekap_Bulanan_${state.jenis}_${safeDesa}_${namaBulan}${tahun}.xlsx`, `Rekap Bulanan ${state.jenis.toUpperCase()} - Desa ${desa?.nama_desa || ""} (${namaBulan} ${tahun})`);
+  };
 
   loadData();
 }

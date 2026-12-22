@@ -49,7 +49,7 @@ export async function onRequestGet({ request, data, env }) {
     JOIN desa d ON d.id = a.desa_id
     LEFT JOIN posyandu p ON p.id = a.posyandu_id
     WHERE ${whereSql}
-    ORDER BY a.is_stunting_alert DESC, a.tgl_lahir DESC
+    ORDER BY LOWER(a.nama_anak) ASC
     LIMIT ? OFFSET ?
   `).bind(...params, effLimit, effOffset).all();
 

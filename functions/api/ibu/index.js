@@ -51,7 +51,7 @@ export async function onRequestGet({ request, data, env }) {
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
     LEFT JOIN kehamilan k ON k.ibu_id = i.id AND k.status_aktif = 1
     WHERE ${whereSql}
-    ORDER BY i.status_verifikasi ASC, COALESCE(k.is_risti, 0) DESC, i.updated_at DESC
+    ORDER BY LOWER(i.nama_lengkap) ASC
     LIMIT ? OFFSET ?
   `).bind(...params, effectiveLimit, effectiveOffset).all();
 

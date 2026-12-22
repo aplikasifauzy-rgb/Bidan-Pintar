@@ -8,8 +8,8 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
       apiFetch(`/api/master/posyandu?desa_id=${user.desa_id || ""}`),
       apiFetch("/api/master/users"),
     ]);
-    const list = posRes.data || [];
-    const kaderList = (kaderRes.data || []).filter((u) => u.role === "kader_posyandu");
+    const list = (posRes.data || []).sort((a, b) => (a.nama_posyandu || "").localeCompare(b.nama_posyandu || "", "id"));
+    const kaderList = (kaderRes.data || []).filter((u) => u.role === "kader_posyandu").sort((a, b) => (a.nama_lengkap || "").localeCompare(b.nama_lengkap || "", "id"));
 
     const totBumil = list.reduce((s, p) => s + Number(p.jml_ibu_hamil || 0), 0);
     const totNifas = list.reduce((s, p) => s + Number(p.jml_ibu_nifas || 0), 0);
@@ -47,7 +47,7 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
                     <h3 style="margin:0; color:var(--navy);">${esc(p.nama_posyandu)}</h3>
                     <small style="color:var(--text-muted);">${esc(p.dusun)} • ${esc(p.jadwal_rutin || "Jadwal belum diatur")}</small>
                   </div>
-                  <button class="icon-btn btn-edit-pos" data-id="${p.id}" title="Edit Posyandu"><i data-lucide="pencil"></i></button>
+                  <div style="display:flex; gap:6px;"><button class="icon-btn btn-edit-pos" data-id="${p.id}" title="Edit Posyandu"><i data-lucide="pencil"></i></button><button class="icon-btn btn-del-pos" style="color:var(--red);" data-id="${p.id}" data-nama="${esc(p.nama_posyandu)}" title="Hapus Posyandu"><i data-lucide="trash-2"></i></button></div>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <span class="badge badge-gold">${p.jml_ibu_hamil || 0} Ibu Hamil</span>
@@ -85,7 +85,8 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
                     <td>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button class="btn btn-outline btn-sm btn-edit-kader" data-id="${k.id}">Edit</button>
-                        <button class="btn btn-accent btn-sm btn-reset-kader" data-id="${k.id}" data-user="${esc(k.username)}">Reset Password</button>
+                        <button class="btn btn-accent btn-sm btn-reset-kader" data-id="${k.id}" data-user="${esc(k.username)}">Reset PW</button>
+                        <button class="btn btn-danger btn-sm btn-del-kader" data-id="${k.id}" data-nama="${esc(k.nama_lengkap)}">Hapus</button>
                       </div>
                     </td>
                   </tr>
@@ -105,7 +106,8 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
                 </div>
                 <div class="record-card-actions">
                   <button class="btn btn-outline btn-sm btn-edit-kader" data-id="${k.id}">Edit</button>
-                  <button class="btn btn-accent btn-sm btn-reset-kader" data-id="${k.id}" data-user="${esc(k.username)}">Reset Password</button>
+                  <button class="btn btn-accent btn-sm btn-reset-kader" data-id="${k.id}" data-user="${esc(k.username)}">Reset PW</button>
+                        <button class="btn btn-danger btn-sm btn-del-kader" data-id="${k.id}" data-nama="${esc(k.nama_lengkap)}">Hapus</button>
                 </div>
               </div>
             `).join("")}
@@ -124,6 +126,26 @@ export async function renderPosyanduView(container, user, { onNavigateFiltered }
       b.onclick = () => {
         const item = list.find((x) => x.id === Number(b.dataset.id));
         if (item) openPosyanduFormModal(item, user, reload);
+      };
+    });
+    container.querySelectorAll(".btn-del-pos").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`Hapus permanen Posyandu "${b.dataset.nama}"? Data ibu & balita tidak akan ikut terhapus.`)) return;
+        try {
+          const res = await apiFetch(`/api/master/posyandu?id=${b.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          reload();
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    });
+    container.querySelectorAll(".btn-del-kader").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`Hapus permanen akun Kader "${b.dataset.nama}"?`)) return;
+        try {
+          const res = await apiFetch(`/api/master/users?id=${b.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          reload();
+        } catch (err) { showToast(err.message, "error"); }
       };
     });
     container.querySelectorAll(".btn-go-ibu").forEach((b) => { b.onclick = () => onNavigateFiltered("ibu", Number(b.dataset.id)); });

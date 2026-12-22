@@ -866,3 +866,53 @@ html, body { overflow-x: hidden; max-width: 100vw; }
     display: none;
   }
 }
+
+
+/* ============================================================================
+   v10: ACCORDION / PULL-DOWN (RADAR & PEMANTAUAN NIFAS)
+   ============================================================================ */
+details.bp-accordion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+details.bp-accordion.accent-red { border-top: 5px solid var(--red); }
+details.bp-accordion.accent-gold { border-top: 5px solid var(--gold); }
+details.bp-accordion.accent-green { border-top: 5px solid var(--green); }
+details.bp-accordion.accent-navy { border-top: 5px solid var(--navy); }
+details.bp-accordion > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--navy);
+  user-select: none;
+}
+details.bp-accordion > summary::-webkit-details-marker { display: none; }
+details.bp-accordion > summary .acc-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+details.bp-accordion > summary .acc-chevron {
+  transition: transform 0.2s ease;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+details.bp-accordion[open] > summary .acc-chevron {
+  transform: rotate(180deg);
+}
+details.bp-accordion > .acc-body {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}

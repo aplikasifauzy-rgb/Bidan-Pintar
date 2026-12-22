@@ -114,3 +114,33 @@ export async function onRequestPut({ request, data, env }) {
 
   return jsonResponse({ ok: true, message: `Akun ${target.username} berhasil diperbarui.` });
 }
+
+
+export async function onRequestDelete({ request, data, env }) {
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa"]);
+  if (err) return err;
+
+  const url = new URL(request.url);
+  const id = Number(url.searchParams.get("id"));
+  if (!id) return jsonResponse({ error: "Parameter id user wajib diisi." }, 400);
+
+  if (Number(id) === Number(data.session.id)) {
+    return jsonResponse({ error: "Anda tidak dapat menghapus akun Anda sendiri." }, 400);
+  }
+
+  const target = await env.DB.prepare("SELECT id, username, nama_lengkap, role, desa_id FROM users WHERE id = ?").bind(id).first();
+  if (!target) return jsonResponse({ error: "Akun user tidak ditemukan." }, 404);
+
+  if (data.session.role === "bidan_desa") {
+    if (target.role !== "kader_posyandu" || Number(target.desa_id) !== Number(data.session.desa_id)) {
+      return jsonResponse({ error: "Bidan Desa hanya dapat menghapus akun Kader Posyandu di desanya sendiri." }, 403);
+    }
+  }
+
+  await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id).run();
+
+  return jsonResponse({
+    ok: true,
+    message: `Akun ${target.nama_lengkap} (@${target.username}) berhasil dihapus.`,
+  });
+}

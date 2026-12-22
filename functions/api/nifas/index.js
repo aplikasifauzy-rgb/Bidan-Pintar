@@ -24,7 +24,7 @@ export async function onRequestGet({ request, data, env }) {
     JOIN desa d ON d.id = n.desa_id
     JOIN persalinan p ON p.id = n.persalinan_id
     ${whereSql}
-    ORDER BY n.status_kunjungan ASC, n.tgl_jadwal ASC
+    ORDER BY LOWER(i.nama_lengkap) ASC, n.tgl_jadwal ASC
     LIMIT 100
   `).bind(...params).all();
 

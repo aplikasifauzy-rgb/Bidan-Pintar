@@ -189,14 +189,10 @@ export async function renderRadarView(container, user) {
           </div>
         </div>
 
-        <!-- ZONA MERAH -->
-        <div class="card" style="border-top:5px solid var(--red); margin-top:16px;">
-          <div class="card-header">
-            <h3 class="card-title" style="color:var(--red);">
-              <span class="icon-badge red"><i data-lucide="siren"></i></span>
-              PRIORITAS MERAH — Ibu RESTI, Keluhan Bahaya &amp; HPL Dekat
-            </h3>
-          </div>
+        <!-- ZONA MERAH (PULL-DOWN) -->
+        <details class="bp-accordion accent-red" open style="margin-top:16px;">
+          <summary><div class="acc-left"><span class="icon-badge red"><i data-lucide="siren"></i></span><span>PRIORITAS MERAH — Ibu RESTI, Keluhan &amp; HPL Dekat (${zona_merah.risti_hpl.length + zona_merah.keluhan.length})</span></div><i data-lucide="chevron-down" class="acc-chevron"></i></summary>
+          <div class="acc-body">
 
           ${zona_merah.keluhan.length > 0 ? `
             <h4 style="margin:0 0 8px; color:var(--red);">Keluhan Warga Belum Selesai (${zona_merah.keluhan.length})</h4>
@@ -250,15 +246,13 @@ export async function renderRadarView(container, user) {
           `}
         </div>
 
-        <!-- PENGINGAT IMUNISASI BALITA JATUH TEMPO -->
+        </div></details>
+
+        <!-- PENGINGAT IMUNISASI BALITA JATUH TEMPO (PULL-DOWN) -->
         ${(imunisasi_jatuh_tempo || []).length > 0 ? `
-          <div class="card" style="border-top:5px solid var(--green);">
-            <div class="card-header">
-              <h3 class="card-title">
-                <span class="icon-badge green"><i data-lucide="syringe"></i></span>
-                Jadwal Imunisasi Bayi/Balita Jatuh Tempo (${imunisasi_jatuh_tempo.length})
-              </h3>
-            </div>
+          <details class="bp-accordion accent-green">
+            <summary><div class="acc-left"><span class="icon-badge green"><i data-lucide="syringe"></i></span><span>Jadwal Imunisasi Bayi/Balita Jatuh Tempo (${imunisasi_jatuh_tempo.length})</span></div><i data-lucide="chevron-down" class="acc-chevron"></i></summary>
+            <div class="acc-body">
             <div class="mobile-card-list">
               ${imunisasi_jatuh_tempo.slice(0, 15).map((im) => {
                 const msg = `Assalamu'alaikum Ibu ${im.nama_lengkap}, mengingatkan jadwal imunisasi *${im.jenis_vaksin}* (usia ${im.usia_bulan ?? 0} bln) untuk ananda *${im.nama_anak}* pada ${fmtDate(im.tgl_jatuh_tempo)}. ${im.fungsi ? "Manfaat: " + im.fungsi + "." : ""} Terima kasih — BIDAN PINTAR.`;
@@ -284,14 +278,11 @@ export async function renderRadarView(container, user) {
           </div>
         ` : ""}
 
-        <!-- ZONA KUNING -->
-        <div class="card" style="border-top:5px solid var(--gold);">
-          <div class="card-header">
-            <h3 class="card-title">
-              <span class="icon-badge gold"><i data-lucide="calendar-clock"></i></span>
-              JADWAL MINGGU INI — Kontrol ANC &amp; Nifas (${zona_kuning.length})
-            </h3>
-          </div>
+        </div></details>
+        <!-- ZONA KUNING (PULL-DOWN) -->
+        <details class="bp-accordion accent-gold">
+          <summary><div class="acc-left"><span class="icon-badge gold"><i data-lucide="calendar-clock"></i></span><span>JADWAL MINGGU INI — Kontrol ANC &amp; Nifas (${zona_kuning.length})</span></div><i data-lucide="chevron-down" class="acc-chevron"></i></summary>
+          <div class="acc-body">
           ${zona_kuning.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Semua jadwal minggu ini aman terkendali.</p>` : `
             <div class="mobile-card-list">
               ${zona_kuning.map((z) => {
@@ -316,7 +307,9 @@ export async function renderRadarView(container, user) {
           `}
         </div>
 
-        <!-- REKAP TITIP PESAN PER KADER -->
+        </div></details>
+
+        <!-- REKAP TITIP PESAN PER KADER (PULL-DOWN) -->
         ${titip_pesan_kader.length > 0 ? `
           <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
             <div class="card-header">
@@ -721,27 +714,53 @@ export async function renderPersalinanNifasView(container, user) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="heart-pulse"></i></span> Jadwal Kunjungan Nifas (${nifasList.length})</h3>
-        ${nifasList.length === 0 ? `<p style="color:var(--text-muted);">Belum ada jadwal nifas.</p>` : `
-          <div class="mobile-card-list">
-            ${nifasList.map((n) => `
-              <div class="record-card ${n.is_risti ? "risti" : (n.status_kunjungan === "terjadwal" ? "kuning" : "")}">
-                <div class="record-card-top">
-                  <div>
-                    <strong>Ibu ${esc(n.nama_lengkap)}</strong> <span class="badge badge-navy">${esc(n.jenis_kf)}</span>
-                    <div style="font-size:0.84rem; color:var(--text-muted);">Jadwal: ${fmtDate(n.tgl_jadwal)} • Bersalin: ${fmtDate(n.tgl_persalinan)}</div>
+        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="heart-pulse"></i></span> Jadwal Kunjungan Nifas per Ibu (Urut A–Z)</h3>
+        ${(() => {
+          if (nifasList.length === 0) return `<p style="color:var(--text-muted);">Belum ada jadwal nifas.</p>`;
+          const byIbu = new Map();
+          for (const n of nifasList) {
+            const k = n.ibu_id;
+            if (!byIbu.has(k)) byIbu.set(k, { nama: n.nama_lengkap, kode_qr: n.kode_qr, tgl_persalinan: n.tgl_persalinan, items: [] });
+            byIbu.get(k).items.push(n);
+          }
+          const groups = Array.from(byIbu.values()).sort((a, b) => (a.nama || "").localeCompare(b.nama || "", "id"));
+          return groups.map((g) => {
+            const done = g.items.filter((x) => x.status_kunjungan === "selesai").length;
+            const hasRisti = g.items.some((x) => x.is_risti);
+            return `
+              <details class="bp-accordion ${hasRisti ? "accent-red" : (done === g.items.length ? "accent-green" : "accent-gold")}">
+                <summary>
+                  <div class="acc-left">
+                    <div>
+                      <strong>Ibu ${esc(g.nama)}</strong> <span class="badge badge-navy">${esc(g.kode_qr || "")}</span>
+                      <div style="font-size:0.78rem; color:var(--text-muted); font-weight:500;">Bersalin: ${fmtDate(g.tgl_persalinan)} • Progres: ${done}/${g.items.length} KF</div>
+                    </div>
                   </div>
-                  <span class="badge ${n.status_kunjungan === "selesai" ? "badge-green" : "badge-gold"}">${esc(n.status_kunjungan)}</span>
+                  <i data-lucide="chevron-down" class="acc-chevron"></i>
+                </summary>
+                <div class="acc-body">
+                  <div class="mobile-card-list">
+                    ${g.items.map((n) => `
+                      <div class="record-card ${n.is_risti ? "risti" : (n.status_kunjungan === "terjadwal" ? "kuning" : "")}">
+                        <div class="record-card-top">
+                          <div>
+                            <strong>${esc(n.jenis_kf)}</strong> — Jadwal ${fmtDate(n.tgl_jadwal)}
+                          </div>
+                          <span class="badge ${n.status_kunjungan === "selesai" ? "badge-green" : "badge-gold"}">${esc(n.status_kunjungan)}</span>
+                        </div>
+                        ${n.status_kunjungan === "terjadwal" ? `
+                          <div class="record-card-actions">
+                            <button class="btn btn-primary btn-sm btn-catat-kf" data-id="${n.id}" data-kf="${esc(n.jenis_kf)}" data-nama="${esc(n.nama_lengkap)}">Catat Kunjungan ${esc(n.jenis_kf)}</button>
+                          </div>
+                        ` : `<small>Diperiksa ${fmtDate(n.tgl_kunjungan)} • Tensi ${n.tensi_sistolik || "-"}/${n.tensi_diastolik || "-"} • Suhu ${n.suhu_c || "-"}°C</small>`}
+                      </div>
+                    `).join("")}
+                  </div>
                 </div>
-                ${n.status_kunjungan === "terjadwal" ? `
-                  <div class="record-card-actions">
-                    <button class="btn btn-primary btn-sm btn-catat-kf" data-id="${n.id}" data-kf="${esc(n.jenis_kf)}" data-nama="${esc(n.nama_lengkap)}">Catat Kunjungan ${esc(n.jenis_kf)}</button>
-                  </div>
-                ` : `<small>Diperiksa ${fmtDate(n.tgl_kunjungan)} • Tensi ${n.tensi_sistolik || "-"}/${n.tensi_diastolik || "-"} • Suhu ${n.suhu_c || "-"}°C</small>`}
-              </div>
-            `).join("")}
-          </div>
-        `}
+              </details>
+            `;
+          }).join("");
+        })()}
       </div>
 
       <div class="card">
@@ -977,7 +996,8 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${isBidanOrAdmin && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
           ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Bidan</span>` : ""}
-          ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
+          ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Edit NIK</button>
+          <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
           ${isBidanOrAdmin ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
           ${Number(ibu.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal (${fmtDate(ibu.tgl_meninggal)})</span>` : (isBidanOrAdmin ? `<button id="btn-ibu-meninggal" class="btn btn-outline btn-sm">Catat Meninggal</button>` : "")}
           ${isBidanOrAdmin ? `<button id="btn-ibu-hapus" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i> Hapus Ibu</button>` : ""}
@@ -1118,6 +1138,29 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         if (rec) openEditAncModal(rec, ibu, ibuId, user, onUpdated);
       };
     });
+
+    const btnEditNik = document.getElementById("btn-edit-nik");
+    if (btnEditNik) {
+      btnEditNik.onclick = () => {
+        openModal(`Edit NIK — Ibu ${ibu.nama_lengkap}`, `
+          <div class="alert alert-gold">Perbarui NIK 16 digit jika ada kekeliruan input. Perubahan ini digunakan untuk login warga.</div>
+          <form id="form-edit-nik" class="form-grid">
+            <div class="form-group"><label>NIK Ibu (16 Digit) *</label><input name="nik" class="form-control" inputmode="numeric" minlength="16" maxlength="16" value="${esc(ibu.nik || "")}" required /></div>
+            <button type="submit" class="btn btn-primary btn-block">Simpan NIK Baru</button>
+          </form>
+        `);
+        document.getElementById("form-edit-nik").onsubmit = async (e) => {
+          e.preventDefault();
+          const nik = new FormData(e.target).get("nik");
+          try {
+            const res = await apiFetch(`/api/ibu/${ibuId}`, { method: "PUT", body: { nik } });
+            showToast(res.message, "success");
+            openIbuDetailModal(ibuId, user, onUpdated);
+            if (onUpdated) onUpdated();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    }
 
     const btnResetTgl = document.getElementById("btn-reset-tgllahir");
     if (btnResetTgl) {

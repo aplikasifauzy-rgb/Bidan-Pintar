@@ -1074,11 +1074,20 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
       <h4 style="margin:12px 0 6px; color:var(--navy);">Riwayat ANC (${anc.length})</h4>
       ${anc.length === 0 ? `<small style="color:var(--text-muted);">Belum ada riwayat ANC.</small>` : `
         <div class="mobile-card-list">
-          ${anc.slice(0, 5).map((a) => `
+          ${anc.map((a) => `
             <div class="record-card ${a.is_risti ? "risti" : ""}">
-              <strong>${fmtDate(a.tgl_periksa)} (UK ${a.usia_kehamilan_minggu || "-"} mg)</strong>
-              <small>Tensi ${a.tensi_sistolik || "-"}/${a.tensi_diastolik || "-"} • BB ${a.bb_kg || "-"} kg • LILA ${a.lila_cm || "-"} cm • Hb ${a.hb_gdl || "-"}</small>
-              ${a.alasan_risti ? `<small style="color:var(--red); font-weight:700;">${esc(a.alasan_risti)}</small>` : ""}
+              <div class="record-card-top">
+                <div>
+                  <strong>${fmtDate(a.tgl_periksa)} (UK ${a.usia_kehamilan_minggu || "-"} mg)</strong>
+                  <div style="font-size:0.84rem; color:var(--text-muted);">
+                    Tensi ${a.tensi_sistolik || "-"}/${a.tensi_diastolik || "-"} • BB ${a.bb_kg || "-"} kg • LILA ${a.lila_cm || "-"} cm • Hb ${a.hb_gdl || "-"}
+                  </div>
+                  ${(a.tfu_cm || a.djj_bpm || a.tablet_fe) ? `<div style="font-size:0.8rem; color:var(--text-muted);">TFU ${a.tfu_cm || "-"} cm • DJJ ${a.djj_bpm || "-"} bpm • Fe ${a.tablet_fe ?? 0} butir</div>` : ""}
+                  ${a.tindakan ? `<div style="font-size:0.82rem; margin-top:2px;">Catatan: ${esc(a.tindakan)}</div>` : ""}
+                  ${a.alasan_risti ? `<small style="color:var(--red); font-weight:700; display:block; margin-top:2px;">${esc(a.alasan_risti)}</small>` : ""}
+                </div>
+                ${isBidanOrAdmin ? `<button class="btn btn-outline btn-sm btn-edit-anc" data-id="${a.id}"><i data-lucide="pencil"></i> Edit</button>` : ""}
+              </div>
             </div>
           `).join("")}
         </div>
@@ -1101,6 +1110,13 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
 
     document.querySelectorAll(".btn-detail-imun-anak").forEach((b) => {
       b.onclick = () => openImunisasiAnakModal(Number(b.dataset.id), user, onUpdated);
+    });
+
+    document.querySelectorAll(".btn-edit-anc").forEach((b) => {
+      b.onclick = () => {
+        const rec = anc.find((x) => Number(x.id) === Number(b.dataset.id));
+        if (rec) openEditAncModal(rec, ibu, ibuId, user, onUpdated);
+      };
     });
 
     const btnResetTgl = document.getElementById("btn-reset-tgllahir");
@@ -1312,6 +1328,49 @@ function confirmHapusIbuModal(ibuId, namaIbu, onDeleted) {
       showToast(res.message || "Data ibu berhasil dihapus.", "success");
       closeModal();
       if (onDeleted) onDeleted();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+}
+
+
+function openEditAncModal(rec, ibu, ibuId, user, onUpdated) {
+  openModal(`Edit Pemeriksaan ANC — Ibu ${ibu.nama_lengkap}`, `
+    <div class="alert alert-gold">
+      <i data-lucide="pencil"></i>
+      <div>Perbaiki data ANC jika ada kekeliruan input. Status RESTI &amp; usia kehamilan akan dihitung ulang secara otomatis.</div>
+    </div>
+    <form id="form-edit-anc" class="form-grid cols-2">
+      <div class="form-group"><label>Tanggal Periksa *</label><input name="tgl_periksa" type="date" class="form-control" value="${esc((rec.tgl_periksa || "").slice(0, 10))}" required /></div>
+      <div class="form-group"><label>Berat Badan (kg)</label><input name="bb_kg" type="number" step="0.1" class="form-control" value="${rec.bb_kg ?? ""}" /></div>
+      <div class="form-group"><label>Tensi Sistolik (mmHg)</label><input name="tensi_sistolik" type="number" class="form-control" value="${rec.tensi_sistolik ?? ""}" /></div>
+      <div class="form-group"><label>Tensi Diastolik (mmHg)</label><input name="tensi_diastolik" type="number" class="form-control" value="${rec.tensi_diastolik ?? ""}" /></div>
+      <div class="form-group"><label>LILA (cm)</label><input name="lila_cm" type="number" step="0.1" class="form-control" value="${rec.lila_cm ?? ""}" /></div>
+      <div class="form-group"><label>Hb (g/dL)</label><input name="hb_gdl" type="number" step="0.1" class="form-control" value="${rec.hb_gdl ?? ""}" /></div>
+      <div class="form-group"><label>TFU (cm)</label><input name="tfu_cm" type="number" step="0.1" class="form-control" value="${rec.tfu_cm ?? ""}" /></div>
+      <div class="form-group"><label>DJJ (bpm)</label><input name="djj_bpm" type="number" class="form-control" value="${rec.djj_bpm ?? ""}" /></div>
+      <div class="form-group"><label>Tablet Fe (butir)</label><input name="tablet_fe" type="number" class="form-control" value="${rec.tablet_fe ?? 0}" /></div>
+      <div class="form-group"><label>Jadwal Kontrol Berikutnya</label><input name="jadwal_kontrol_berikutnya" type="date" class="form-control" value="${esc((rec.jadwal_kontrol_berikutnya || "").slice(0, 10))}" /></div>
+      <div class="form-group" style="grid-column:1 / -1;"><label>Keluhan ANC</label><input name="keluhan_anc" class="form-control" value="${esc(rec.keluhan_anc || "")}" /></div>
+      <div class="form-group" style="grid-column:1 / -1;"><label>Tindakan / Catatan</label><input name="tindakan" class="form-control" value="${esc(rec.tindakan || "")}" /></div>
+      <div style="grid-column:1 / -1; display:flex; gap:8px;">
+        <button type="button" id="btn-back-edit-anc" class="btn btn-outline">Kembali</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;"><i data-lucide="save"></i> Simpan Perubahan ANC</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById("btn-back-edit-anc").onclick = () => openIbuDetailModal(ibuId, user, onUpdated);
+
+  document.getElementById("form-edit-anc").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { id: rec.id, ...Object.fromEntries(new FormData(e.target).entries()) };
+    try {
+      const res = await apiFetch("/api/anc", { method: "PUT", body });
+      showToast(res.message, res.is_risti ? "error" : "success");
+      openIbuDetailModal(ibuId, user, onUpdated);
+      if (onUpdated) onUpdated();
     } catch (err) {
       showToast(err.message, "error");
     }

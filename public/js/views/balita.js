@@ -138,7 +138,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   container.innerHTML = `
     <div class="toolbar">
       <div>
-        <h2 style="margin:0; color:var(--navy);">Data Bayi, Balita &amp; Imunisasi</h2>
+        <h2 style="margin:0; color:var(--navy);">Balita &amp; Imunisasi</h2>
         <small style="color:var(--text-muted);" id="balita-cache-status">Memuat data anak...</small>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">

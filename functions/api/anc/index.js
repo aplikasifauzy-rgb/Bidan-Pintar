@@ -80,7 +80,6 @@ export async function onRequestPost({ request, data, env }) {
     data.session.id
   ).run();
 
-  // Sinkronkan status Resti & jadwal kontrol pada tabel kehamilan
   await env.DB.prepare(`
     UPDATE kehamilan
     SET is_risti = ?,
@@ -99,4 +98,117 @@ export async function onRequestPost({ request, data, env }) {
       ? `ANC tersimpan. PERINGATAN RISIKO TINGGI: ${risti.alasan_risti}`
       : "Pemeriksaan ANC berhasil disimpan (Kondisi Normal).",
   }, 201);
+}
+
+export async function onRequestPut({ request, data, env }) {
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa"]);
+  if (err) return err;
+
+  const body = await request.json().catch(() => null);
+  const ancId = Number(body?.id);
+  if (!ancId) return jsonResponse({ error: "ID pemeriksaan ANC tidak valid." }, 400);
+
+  const existing = await env.DB.prepare("SELECT * FROM anc WHERE id = ?").bind(ancId).first();
+  if (!existing) return jsonResponse({ error: "Data pemeriksaan ANC tidak ditemukan." }, 404);
+
+  if (data.session.role === "bidan_desa" && Number(existing.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk pasien di luar desa Anda." }, 403);
+  }
+
+  const kehamilan = await env.DB.prepare("SELECT * FROM kehamilan WHERE id = ?").bind(existing.kehamilan_id).first();
+
+  const tglPeriksa = body.tgl_periksa || existing.tgl_periksa || todayISO();
+  const ukMinggu = kehamilan?.hpht
+    ? calcUsiaKehamilanMinggu(kehamilan.hpht, tglPeriksa)
+    : existing.usia_kehamilan_minggu;
+
+  const toNumOrNull = (val) => (val === "" || val === null || val === undefined ? null : Number(val));
+  const tensiSistolik = toNumOrNull(body.tensi_sistolik);
+  const tensiDiastolik = toNumOrNull(body.tensi_diastolik);
+  const bbKg = toNumOrNull(body.bb_kg);
+  const lilaCm = toNumOrNull(body.lila_cm);
+  const tfuCm = toNumOrNull(body.tfu_cm);
+  const djjBpm = toNumOrNull(body.djj_bpm);
+  const hbGdl = toNumOrNull(body.hb_gdl);
+  const tabletFe = body.tablet_fe === "" || body.tablet_fe === null || body.tablet_fe === undefined ? 0 : Number(body.tablet_fe);
+  const jadwalKontrol = body.jadwal_kontrol_berikutnya || null;
+
+  const risti = detectRestiANC({
+    tensi_sistolik: tensiSistolik,
+    tensi_diastolik: tensiDiastolik,
+    lila_cm: lilaCm,
+    hb_gdl: hbGdl,
+    hpl: kehamilan?.hpl || null,
+    refDate: tglPeriksa,
+  });
+
+  await env.DB.prepare(`
+    UPDATE anc
+    SET tgl_periksa = ?,
+        usia_kehamilan_minggu = ?,
+        tensi_sistolik = ?,
+        tensi_diastolik = ?,
+        bb_kg = ?,
+        lila_cm = ?,
+        tfu_cm = ?,
+        djj_bpm = ?,
+        hb_gdl = ?,
+        tablet_fe = ?,
+        keluhan_anc = ?,
+        tindakan = ?,
+        is_risti = ?,
+        alasan_risti = ?,
+        jadwal_kontrol_berikutnya = ?,
+        petugas_id = ?
+    WHERE id = ?
+  `).bind(
+    tglPeriksa,
+    ukMinggu,
+    tensiSistolik,
+    tensiDiastolik,
+    bbKg,
+    lilaCm,
+    tfuCm,
+    djjBpm,
+    hbGdl,
+    tabletFe,
+    body.keluhan_anc || null,
+    body.tindakan || null,
+    risti.is_risti,
+    risti.alasan_risti || null,
+    jadwalKontrol,
+    data.session.id,
+    ancId
+  ).run();
+
+  // Sinkronkan ulang status RESTI & jadwal kontrol pada kehamilan dari ANC terbaru
+  const latestAnc = await env.DB.prepare(
+    "SELECT is_risti, alasan_risti, jadwal_kontrol_berikutnya FROM anc WHERE kehamilan_id = ? ORDER BY tgl_periksa DESC, id DESC LIMIT 1"
+  ).bind(existing.kehamilan_id).first();
+
+  if (latestAnc) {
+    await env.DB.prepare(`
+      UPDATE kehamilan
+      SET is_risti = ?,
+          faktor_risti = ?,
+          jadwal_kontrol_berikutnya = COALESCE(?, jadwal_kontrol_berikutnya),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).bind(
+      latestAnc.is_risti,
+      latestAnc.is_risti ? (latestAnc.alasan_risti || null) : null,
+      latestAnc.jadwal_kontrol_berikutnya || null,
+      existing.kehamilan_id
+    ).run();
+  }
+
+  return jsonResponse({
+    ok: true,
+    id: ancId,
+    is_risti: risti.is_risti,
+    alasan_risti: risti.alasan_risti,
+    message: risti.is_risti
+      ? `Data ANC diperbarui. PERINGATAN RISIKO TINGGI: ${risti.alasan_risti}`
+      : "Data pemeriksaan ANC berhasil diperbarui (Kondisi Normal).",
+  });
 }

@@ -23,37 +23,39 @@ function getMenuForRole(role) {
   }
   if (role === "kader_posyandu") {
     return [
-      { id: "rekap", label: "Input Lap.", icon: "clipboard-list" },
+      { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "radar", label: "Radar", icon: "radar" },
-      { id: "balita", label: "Balita", icon: "baby" },
     ];
   }
   if (role === "bidan_desa") {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
+      { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
-      { id: "posyandu", label: "Posyandu", icon: "map-pin" },
-      { id: "laporan", label: "Arsip", icon: "archive" },
-      { id: "nifas", label: "Nifas", icon: "heart-pulse" },
-      { id: "balita", label: "Balita", icon: "baby" },
+      { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
     ];
   }
   if (role === "bidan_koordinator") {
     return [
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
-      { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-      { id: "laporan", label: "Arsip", icon: "archive" },
+      { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
+      { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
     ];
   }
   return [
-    { id: "admin", label: "Master", icon: "shield" },
+    { id: "admin", label: "Master Admin", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
-    { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-    { id: "laporan", label: "Arsip", icon: "archive" },
+    { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
+    { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
+    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
   ];
 }
 
@@ -62,6 +64,7 @@ function renderShell() {
   if (!currentRoute || !menu.some((m) => m.id === currentRoute)) {
     currentRoute = menu[0].id;
   }
+  const activeMenu = menu.find((m) => m.id === currentRoute) || menu[0];
   const installEnv = detectInstallEnvironment();
   const canPromptInstall = installEnv.type === "android-ready";
   const subtitle = currentUser.role === "kader_posyandu"
@@ -70,24 +73,28 @@ function renderShell() {
 
   appEl.innerHTML = `
     <div class="app-shell">
-      <aside class="sidebar">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+      <aside id="app-sidebar" class="sidebar" aria-label="Menu Navigasi">
         <div class="sidebar-brand">
           <div class="brand-logo-box"><img src="/icons/logo.png" alt="Logo Bidan Pintar" /></div>
-          <div>
+          <div style="flex:1; min-width:0;">
             <h2>BIDAN PINTAR</h2>
             <small>${esc(subtitle)}</small>
           </div>
+          <button id="btn-close-sidebar" class="sidebar-close-btn" type="button" aria-label="Tutup Menu">
+            <i data-lucide="x"></i>
+          </button>
         </div>
         <nav class="nav-list">
           ${menu.map((m) => `
-            <button class="nav-item ${currentRoute === m.id ? "active" : ""}" data-route="${m.id}">
+            <button class="nav-item ${currentRoute === m.id ? "active" : ""}" data-route="${m.id}" type="button">
               <i data-lucide="${m.icon}"></i> <span>${esc(m.label)}</span>
             </button>
           `).join("")}
         </nav>
         <div class="sidebar-footer">
           ${canPromptInstall ? `
-            <button id="btn-install-sidebar" class="btn btn-accent btn-block btn-sm">
+            <button id="btn-install-sidebar" class="btn btn-accent btn-block btn-sm" type="button">
               <i data-lucide="smartphone"></i> Pasang Aplikasi
             </button>
           ` : ""}
@@ -95,7 +102,7 @@ function renderShell() {
             <strong>${esc(currentUser.nama_lengkap)}</strong>
             <span>${esc(roleLabel(currentUser.role))}</span>
           </div>
-          <button id="btn-logout-desktop" class="btn btn-sidebar-logout btn-block">
+          <button id="btn-logout-desktop" class="btn btn-sidebar-logout btn-block" type="button">
             <i data-lucide="log-out"></i> Keluar / Ganti Akun
           </button>
         </div>
@@ -104,42 +111,56 @@ function renderShell() {
       <div class="main-area">
         <header class="topbar topbar-mobile-only">
           <div class="topbar-left">
+            <button id="btn-open-sidebar" class="topbar-menu-btn" type="button" aria-label="Buka Menu">
+              <i data-lucide="menu"></i>
+            </button>
             <div class="topbar-logo-box"><img src="/icons/logo.png" alt="Logo" /></div>
             <div class="topbar-title-wrap">
-              <h1>BIDAN PINTAR</h1>
+              <h1>${esc(activeMenu.label)}</h1>
               <small>${esc(currentUser.nama_lengkap)} • ${esc(subtitle)}</small>
             </div>
           </div>
           <div class="topbar-actions">
             ${canPromptInstall ? `
-              <button id="btn-install-mobile" class="btn btn-accent btn-sm" title="Pasang di HP">
+              <button id="btn-install-mobile" class="btn btn-accent btn-sm" title="Pasang di HP" type="button">
                 <i data-lucide="download"></i>
               </button>
             ` : ""}
-            <button id="btn-logout-mobile" class="btn btn-accent btn-sm" title="Keluar">
+            <button id="btn-logout-mobile" class="btn btn-accent btn-sm" title="Keluar" type="button">
               <i data-lucide="log-out"></i>
             </button>
           </div>
         </header>
 
         <main id="page-content" class="page-content"></main>
-
-        <nav class="bottom-nav">
-          ${menu.slice(0, 5).map((m) => `
-            <button class="bottom-nav-btn ${currentRoute === m.id ? "active" : ""}" data-route="${m.id}">
-              <i data-lucide="${m.icon}"></i>
-              <span>${esc(m.label)}</span>
-            </button>
-          `).join("")}
-        </nav>
       </div>
     </div>
   `;
 
   refreshIcons();
 
+  const sidebarEl = document.getElementById("app-sidebar");
+  const backdropEl = document.getElementById("sidebar-backdrop");
+  const openDrawer = () => {
+    sidebarEl.classList.add("open");
+    backdropEl.classList.add("open");
+    document.body.style.overflow = "hidden";
+  };
+  const closeDrawer = () => {
+    sidebarEl.classList.remove("open");
+    backdropEl.classList.remove("open");
+    document.body.style.overflow = "";
+  };
+
+  const btnOpen = document.getElementById("btn-open-sidebar");
+  const btnClose = document.getElementById("btn-close-sidebar");
+  if (btnOpen) btnOpen.onclick = openDrawer;
+  if (btnClose) btnClose.onclick = closeDrawer;
+  if (backdropEl) backdropEl.onclick = closeDrawer;
+
   appEl.querySelectorAll("[data-route]").forEach((btn) => {
     btn.onclick = () => {
+      closeDrawer();
       currentRoute = btn.dataset.route;
       routeParams = {};
       renderShell();
@@ -157,6 +178,7 @@ function renderShell() {
   bindInstall("btn-install-mobile");
 
   const handleLogout = async () => {
+    closeDrawer();
     try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
     saveLocalUser(null);
     currentUser = null;

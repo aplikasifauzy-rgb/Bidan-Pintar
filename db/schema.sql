@@ -298,3 +298,22 @@ CREATE INDEX IF NOT EXISTS idx_imunisasi_desa ON imunisasi(desa_id, status, tgl_
 
 CREATE INDEX IF NOT EXISTS idx_keluhan_desa_status ON keluhan_warga(desa_id, status, tingkat);
 CREATE INDEX IF NOT EXISTS idx_keluhan_ibu ON keluhan_warga(ibu_id, created_at);
+
+-- 14. Laporan Bulanan Posyandu (Imunisasi, Indikator Kemandirian, Penimbangan)
+CREATE TABLE IF NOT EXISTS laporan_posyandu (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    desa_id INTEGER NOT NULL,
+    posyandu_id INTEGER NOT NULL,
+    tahun INTEGER NOT NULL,
+    bulan INTEGER NOT NULL CHECK (bulan BETWEEN 1 AND 12),
+    jenis TEXT NOT NULL CHECK (jenis IN ('imunisasi', 'kemandirian', 'penimbangan')),
+    data_json TEXT NOT NULL,
+    updated_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (posyandu_id, tahun, bulan, jenis),
+    FOREIGN KEY (desa_id) REFERENCES desa(id) ON DELETE CASCADE,
+    FOREIGN KEY (posyandu_id) REFERENCES posyandu(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_lap_pos_desa_periode ON laporan_posyandu(desa_id, tahun, bulan, jenis);
+CREATE INDEX IF NOT EXISTS idx_lap_pos_posyandu ON laporan_posyandu(posyandu_id, tahun, bulan);

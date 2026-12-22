@@ -131,12 +131,28 @@ export async function onRequestPut({ params, request, data, env }) {
     return jsonResponse({ ok: true, message: "Status kematian ibu telah dicatat dan disimpan sebagai data." });
   }
 
-  // Fitur verifikasi warga mandiri
+  // Reset Tanggal Lahir Ibu (Kader Posyandu di posyandunya, Bidan Desa, atau Super Admin)
+  if (body.action === "reset_tgl_lahir") {
+    if (data.session.role === "kader_posyandu" && Number(existing.posyandu_id) !== Number(data.session.posyandu_id)) {
+      return jsonResponse({ error: "Kader hanya dapat mereset tanggal lahir ibu di Posyandunya sendiri." }, 403);
+    }
+    const newTgl = String(body.tgl_lahir || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newTgl)) {
+      return jsonResponse({ error: "Format tanggal lahir tidak valid (YYYY-MM-DD)." }, 400);
+    }
+    await env.DB.prepare("UPDATE ibu SET tgl_lahir = ?, updated_at = datetime('now') WHERE id = ?").bind(newTgl, ibuId).run();
+    return jsonResponse({ ok: true, message: `Tanggal lahir Ibu ${existing.nama_lengkap} berhasil diperbarui menjadi ${newTgl}.` });
+  }
+
+  // Fitur verifikasi warga mandiri (HANYA Bidan Desa atau Super Admin; Kader hanya preview)
   if (body.action === "verifikasi") {
+    if (data.session.role === "kader_posyandu") {
+      return jsonResponse({ error: "Persetujuan pengajuan ibu hamil hanya dapat dilakukan oleh Bidan Desa." }, 403);
+    }
     const status = body.status_verifikasi === "ditolak" ? "ditolak" : "terverifikasi";
     await env.DB.prepare("UPDATE ibu SET status_verifikasi = ?, catatan_bidan = COALESCE(?, catatan_bidan), updated_at = datetime('now') WHERE id = ?")
       .bind(status, body.catatan_bidan || null, ibuId).run();
-    return jsonResponse({ ok: true, message: `Status verifikasi diperbarui menjadi ${status}.` });
+    return jsonResponse({ ok: true, message: `Status pengajuan ibu diperbarui menjadi ${status}.` });
   }
 
   // Update profil standar (termasuk melengkapi NIK dari Daftar Kilat)

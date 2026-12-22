@@ -41,10 +41,10 @@ export async function onRequestGet({ request, data, env }) {
     `).all();
 
     return jsonResponse({
-      wilayah: "Semua_Desa",
+      wilayah: "Kecamatan_Beber",
       periode: ym,
-      rekap_semua_desa: rekap10.results || [],
-      daftar_risti_wilayah: ristiKec.results || [],
+      rekap_10_desa: rekap10.results || [],
+      daftar_risti_kecamatan: ristiKec.results || [],
     });
   }
 
@@ -55,7 +55,7 @@ export async function onRequestGet({ request, data, env }) {
 
   const desaInfo = desaId
     ? await env.DB.prepare("SELECT nama_desa FROM desa WHERE id = ?").bind(desaId).first()
-    : { nama_desa: "Semua_Desa" };
+    : { nama_desa: "Kecamatan_Beber" };
 
   const ibuHamil = await env.DB.prepare(`
     SELECT i.kode_qr, i.nik, i.nama_lengkap, i.tgl_lahir, i.nama_suami, d.nama_desa, p.nama_posyandu,
@@ -115,7 +115,7 @@ export async function onRequestGet({ request, data, env }) {
   }));
 
   const ringkasan = [
-    { Indikator: "Wilayah", Nilai: desaInfo?.nama_desa || "Semua Desa" },
+    { Indikator: "Wilayah", Nilai: desaInfo?.nama_desa || "Kecamatan Beber" },
     { Indikator: "Periode Laporan", Nilai: ym },
     { Indikator: "Total Ibu Hamil Aktif", Nilai: ibuHamilMapped.length },
     { Indikator: "Ibu Hamil Risiko Tinggi (Risti)", Nilai: ibuHamilMapped.filter((x) => x.is_risti).length },
@@ -125,7 +125,7 @@ export async function onRequestGet({ request, data, env }) {
   ];
 
   const payload = {
-    wilayah: (desaInfo?.nama_desa || "Semua_Desa").replace(/\s+/g, "_"),
+    wilayah: (desaInfo?.nama_desa || "Kecamatan_Beber").replace(/\s+/g, "_"),
     periode: ym,
     ringkasan_pws: ringkasan,
     ibu_hamil_aktif: ibuHamilMapped,

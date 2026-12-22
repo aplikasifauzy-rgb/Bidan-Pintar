@@ -326,7 +326,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                 ${lastRows.map((r) => `
                   <tr>
                     <td><strong>${esc(r.nama_lengkap)}</strong><br><span class="badge badge-navy">${esc(r.kode_qr)}</span></td>
-                    <td>${esc(r.nik || "(Belum diisi)")}<br><small>${esc(r.dusun || "-")} RT ${esc(r.rt || "-")}/${esc(r.rw || "-")}</small></td>
+                    <td>${esc(r.nik || "(Belum diisi)")}<br><small>Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong> • ${esc(r.dusun || "-")}</small></td>
                     <td>${r.hpht ? `UK ${r.usia_kehamilan_minggu} mg<br><small>HPL ${fmtDate(r.hpl)}</small>` : esc(r.status_kia)}</td>
                     <td><span class="badge badge-gold">${esc(r.tipe_kontak)}</span><br><small>${esc(r.no_wa || r.no_wa_kader || "-")}</small></td>
                     <td>
@@ -349,12 +349,13 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                 <div class="record-card-top">
                   <div>
                     <strong>${esc(r.nama_lengkap)}</strong> <span class="badge badge-navy">${esc(r.kode_qr)}</span>
+                    <div style="font-size:0.82rem; color:var(--text-muted);">NIK: <strong>${esc(r.nik || "-")}</strong> • Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong></div>
                     <div style="font-size:0.84rem; color:var(--text-muted);">${esc(r.dusun || "-")} • ${r.hpht ? `UK ${r.usia_kehamilan_minggu} mg (HPL ${fmtDate(r.hpl)})` : esc(r.status_kia)}</div>
                   </div>
                   ${Number(r.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RISTI</span>` : `<span class="badge badge-green">Aman</span>`)}
                 </div>
                 <div class="record-card-actions">
-                  ${r.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Menunggu Verifikasi</span>` : ""}
+                  ${r.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">${user.role === "kader_posyandu" ? "Menunggu Bidan (Preview)" : "Menunggu Persetujuan"}</span>` : ""}
                   <button class="btn btn-primary btn-sm btn-open-detail" data-id="${r.id}">Buka Rekam KIA</button>
                 </div>
               </div>
@@ -661,7 +662,9 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           <span class="badge ${ibu.status_verifikasi === "terverifikasi" ? "badge-green" : "badge-red"}">${esc(ibu.status_verifikasi)}</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${["super_admin", "bidan_desa"].includes(user.role) && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Verifikasi Sekarang</button>` : ""}
+          ${["super_admin", "bidan_desa"].includes(user.role) && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
+          ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Persetujuan Bidan</span>` : ""}
+          ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
           ${["super_admin", "bidan_desa"].includes(user.role) ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
           ${Number(ibu.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal (${fmtDate(ibu.tgl_meninggal)})</span>` : (["super_admin", "bidan_desa"].includes(user.role) ? `<button id="btn-ibu-meninggal" class="btn btn-danger btn-sm">Catat Meninggal</button>` : "")}
         </div>
@@ -741,6 +744,32 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         </div>
       ` : ""}
     `);
+
+    const btnResetTgl = document.getElementById("btn-reset-tgllahir");
+    if (btnResetTgl) {
+      btnResetTgl.onclick = () => {
+        openModal(`Reset Tanggal Lahir — Ibu ${ibu.nama_lengkap}`, `
+          <div class="alert alert-gold">Gunakan fitur ini jika ibu salah memasukkan tanggal lahir saat mendaftar agar bisa login kembali dengan NIK <strong>${esc(ibu.nik || "-")}</strong>.</div>
+          <form id="form-reset-tgllahir" class="form-grid">
+            <div class="form-group">
+              <label>Tanggal Lahir Baru *</label>
+              <input name="tgl_lahir" type="date" class="form-control" value="${esc(ibu.tgl_lahir || "")}" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Simpan Tanggal Lahir Baru</button>
+          </form>
+        `);
+        document.getElementById("form-reset-tgllahir").onsubmit = async (e) => {
+          e.preventDefault();
+          const tgl_lahir = new FormData(e.target).get("tgl_lahir");
+          try {
+            const res = await apiFetch(`/api/ibu/${ibuId}`, { method: "PUT", body: { action: "reset_tgl_lahir", tgl_lahir } });
+            showToast(res.message, "success");
+            openIbuDetailModal(ibuId, user, onUpdated);
+            if (onUpdated) onUpdated();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    }
 
     const btnVerif = document.getElementById("btn-verif-ok");
     if (btnVerif) {

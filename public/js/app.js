@@ -7,6 +7,7 @@ import { renderIbuHamilView, renderPersalinanNifasView, renderRadarView } from "
 import { renderLaporanView } from "./views/laporan.js";
 import { renderLoginView } from "./views/login.js";
 import { renderPosyanduView } from "./views/posyandu.js";
+import { renderRekapPosyanduView } from "./views/rekap_posyandu.js";
 import { renderWargaView } from "./views/warga.js";
 
 const appEl = document.getElementById("app");
@@ -20,9 +21,9 @@ function getMenuForRole(role) {
   if (role === "warga") {
     return [{ id: "warga", label: "Buku KIA", icon: "book-heart" }];
   }
-  // Kader fokus membantu Bidan dalam pendaftaran & memantau Ibu Hamil di Posyandunya
   if (role === "kader_posyandu") {
     return [
+      { id: "rekap", label: "Input Lap.", icon: "clipboard-list" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "balita", label: "Balita", icon: "baby" },
@@ -31,28 +32,28 @@ function getMenuForRole(role) {
   if (role === "bidan_desa") {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
-      { id: "posyandu", label: "Posyandu", icon: "map-pin" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
+      { id: "posyandu", label: "Posyandu", icon: "map-pin" },
+      { id: "laporan", label: "Arsip", icon: "archive" },
       { id: "nifas", label: "Nifas", icon: "heart-pulse" },
       { id: "balita", label: "Balita", icon: "baby" },
-      { id: "laporan", label: "Excel", icon: "file-spreadsheet" },
     ];
   }
   if (role === "bidan_koordinator") {
     return [
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
+      { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-      { id: "balita", label: "Balita", icon: "baby" },
-      { id: "laporan", label: "Excel", icon: "file-spreadsheet" },
+      { id: "laporan", label: "Arsip", icon: "archive" },
     ];
   }
-  // super_admin
   return [
     { id: "admin", label: "Master", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
-    { id: "radar", label: "Radar", icon: "radar" },
+    { id: "rekap", label: "Rekap F4", icon: "clipboard-list" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-    { id: "laporan", label: "Excel", icon: "file-spreadsheet" },
+    { id: "laporan", label: "Arsip", icon: "archive" },
   ];
 }
 
@@ -104,7 +105,7 @@ function renderShell() {
         <header class="topbar topbar-mobile-only">
           <div class="topbar-left">
             <div class="topbar-logo-box"><img src="/icons/logo.png" alt="Logo" /></div>
-            <div>
+            <div class="topbar-title-wrap">
               <h1>BIDAN PINTAR</h1>
               <small>${esc(currentUser.nama_lengkap)} • ${esc(subtitle)}</small>
             </div>
@@ -116,7 +117,7 @@ function renderShell() {
               </button>
             ` : ""}
             <button id="btn-logout-mobile" class="btn btn-accent btn-sm" title="Keluar">
-              <i data-lucide="log-out"></i> Keluar
+              <i data-lucide="log-out"></i>
             </button>
           </div>
         </header>
@@ -170,6 +171,7 @@ function renderShell() {
   const contentEl = document.getElementById("page-content");
   if (currentRoute === "warga") renderWargaView(contentEl);
   else if (currentRoute === "radar") renderRadarView(contentEl, currentUser);
+  else if (currentRoute === "rekap") renderRekapPosyanduView(contentEl, currentUser);
   else if (currentRoute === "posyandu") {
     renderPosyanduView(contentEl, currentUser, {
       onNavigateFiltered: (targetRoute, posyanduId) => {

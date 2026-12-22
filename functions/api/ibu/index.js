@@ -119,7 +119,7 @@ export async function onRequestPost({ request, data, env }) {
       kode_qr, nik, nama_lengkap, tgl_lahir, nama_suami, desa_id, posyandu_id,
       dusun, rt, rw, gol_darah, riwayat_alergi, riwayat_penyakit,
       tipe_kontak, no_wa, nama_pemilik_wa, status_verifikasi, status_kia, status_aktif, created_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'terverifikasi', ?, 1, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
   `).bind(
     kode_qr,
     nik,
@@ -137,6 +137,7 @@ export async function onRequestPost({ request, data, env }) {
     tipe_kontak,
     body.no_wa ? String(body.no_wa).trim() : null,
     body.nama_pemilik_wa || null,
+    data.session.role === 'kader_posyandu' ? 'menunggu' : 'terverifikasi',
     status_kia,
     data.session.id
   ).run();
@@ -170,6 +171,6 @@ export async function onRequestPost({ request, data, env }) {
     ok: true,
     id: ibuId,
     kode_qr,
-    message: `Data Ibu ${body.nama_lengkap} berhasil disimpan (${kode_qr}).`,
+    message: data.session.role === 'kader_posyandu' ? `Pengajuan Ibu ${body.nama_lengkap} (${kode_qr}) berhasil dikirim dan menunggu persetujuan Bidan Desa.` : `Data Ibu ${body.nama_lengkap} berhasil disimpan (${kode_qr}).`,
   }, 201);
 }

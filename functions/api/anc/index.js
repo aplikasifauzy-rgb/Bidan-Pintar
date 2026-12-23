@@ -55,9 +55,9 @@ export async function onRequestPost({ request, data, env }) {
   const res = await env.DB.prepare(`
     INSERT INTO anc (
       kehamilan_id, ibu_id, desa_id, tgl_periksa, usia_kehamilan_minggu,
-      tensi_sistolik, tensi_diastolik, bb_kg, lila_cm, tfu_cm, djj_bpm, hb_gdl,
+      tensi_sistolik, tensi_diastolik, bb_kg, lila_cm, tfu_cm, presentasi_janin, djj_bpm, status_tt, hb_gdl, tes_kehamilan, hasil_triple_e, gds_mgdl, usg_dokter, skrining_jiwa,
       tablet_fe, keluhan_anc, tindakan, is_risti, alasan_risti, jadwal_kontrol_berikutnya, petugas_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     kehamilanId,
     kehamilan.ibu_id,
@@ -69,8 +69,15 @@ export async function onRequestPost({ request, data, env }) {
     body.bb_kg ? Number(body.bb_kg) : null,
     body.lila_cm ? Number(body.lila_cm) : null,
     body.tfu_cm ? Number(body.tfu_cm) : null,
+    body.presentasi_janin || null,
     body.djj_bpm ? Number(body.djj_bpm) : null,
+    body.status_tt || null,
     body.hb_gdl ? Number(body.hb_gdl) : null,
+    body.tes_kehamilan || null,
+    body.hasil_triple_e || null,
+    body.gds_mgdl ? Number(body.gds_mgdl) : null,
+    body.usg_dokter || null,
+    body.skrining_jiwa || null,
     body.tablet_fe ? Number(body.tablet_fe) : 0,
     body.keluhan_anc || null,
     body.tindakan || null,
@@ -83,11 +90,12 @@ export async function onRequestPost({ request, data, env }) {
   await env.DB.prepare(`
     UPDATE kehamilan
     SET is_risti = ?,
+        status_tt = COALESCE(?, status_tt),
         faktor_risti = CASE WHEN ? = 1 THEN ? ELSE faktor_risti END,
         jadwal_kontrol_berikutnya = COALESCE(?, jadwal_kontrol_berikutnya),
         updated_at = datetime('now')
     WHERE id = ?
-  `).bind(risti.is_risti, risti.is_risti, risti.alasan_risti || null, body.jadwal_kontrol_berikutnya || null, kehamilanId).run();
+  `).bind(risti.is_risti, body.status_tt || null, risti.is_risti, risti.alasan_risti || null, body.jadwal_kontrol_berikutnya || null, kehamilanId).run();
 
   return jsonResponse({
     ok: true,

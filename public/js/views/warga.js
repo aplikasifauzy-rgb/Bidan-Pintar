@@ -185,6 +185,9 @@ export async function renderWargaView(container) {
                   <button class="btn btn-primary btn-sm btn-warga-kms" data-id="${a.id}">
                     <i data-lucide="trending-up"></i> Lihat Grafik KMS
                   </button>
+                  <button class="btn btn-outline btn-sm btn-warga-edit-anak" data-id="${a.id}">
+                    <i data-lucide="pencil"></i> Edit Nama / Data Bayi
+                  </button>
                 </div>
               </div>
             `;
@@ -214,6 +217,32 @@ export async function renderWargaView(container) {
     `;
 
     refreshIcons();
+
+    container.querySelectorAll(".btn-warga-edit-anak").forEach((b) => {
+      b.onclick = () => {
+        const child = anak.find((x) => x.id === Number(b.dataset.id));
+        if (!child) return;
+        openModal(`Perbarui Data Bayi — ${child.nama_anak}`, `
+          <div class="alert alert-gold">Ibu dapat mengganti nama sementara (<em>Bayi Ibu ...</em>) menjadi nama lengkap bayi yang sudah diberikan.</div>
+          <form id="form-warga-edit-anak" class="form-grid">
+            <div class="form-group"><label>Nama Lengkap Bayi / Anak *</label><input name="nama_anak" class="form-control" required value="${esc(child.nama_anak)}" /></div>
+            <div class="form-group"><label>Jenis Kelamin</label><select name="jenis_kelamin" class="form-control"><option value="L" ${child.jenis_kelamin === "L" ? "selected" : ""}>Laki-laki</option><option value="P" ${child.jenis_kelamin === "P" ? "selected" : ""}>Perempuan</option></select></div>
+            <div class="form-group"><label>NIK Anak (jika sudah ada)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" value="${esc(child.nik_anak || "")}" /></div>
+            <button type="submit" class="btn btn-primary btn-block"><i data-lucide="save"></i> Simpan Data Bayi</button>
+          </form>
+        `);
+        document.getElementById("form-warga-edit-anak").onsubmit = async (e) => {
+          e.preventDefault();
+          const body = { action: "update_profil", ...Object.fromEntries(new FormData(e.target).entries()) };
+          try {
+            const res = await apiFetch(`/api/balita/${child.id}`, { method: "PUT", body });
+            showToast(res.message, "success");
+            closeModal();
+            renderWargaView(container);
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    });
 
     container.querySelectorAll(".btn-warga-kms").forEach((b) => {
       b.onclick = () => {

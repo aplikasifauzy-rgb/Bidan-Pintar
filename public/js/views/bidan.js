@@ -752,7 +752,7 @@ export async function renderPersalinanNifasView(container, user) {
                           <div class="record-card-actions">
                             <button class="btn btn-primary btn-sm btn-catat-kf" data-id="${n.id}" data-kf="${esc(n.jenis_kf)}" data-nama="${esc(n.nama_lengkap)}">Catat Kunjungan ${esc(n.jenis_kf)}</button>
                           </div>
-                        ` : `<small>Diperiksa ${fmtDate(n.tgl_kunjungan)} • Tensi ${n.tensi_sistolik || "-"}/${n.tensi_diastolik || "-"} • Suhu ${n.suhu_c || "-"}°C</small>`}
+                        ` : `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;"><small>Diperiksa ${fmtDate(n.tgl_kunjungan)} • Tensi ${n.tensi_sistolik || "-"}/${n.tensi_diastolik || "-"} • Suhu ${n.suhu_c || "-"}°C</small><button class="btn btn-outline btn-sm btn-catat-kf" data-id="${n.id}" data-kf="${esc(n.jenis_kf)}" data-nama="${esc(n.nama_lengkap)}"><i data-lucide="pencil"></i> Edit</button></div>`}
                       </div>
                     `).join("")}
                   </div>
@@ -1045,9 +1045,16 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
               `;
             }).join("")}
           </div>
+          <div class="form-group" style="margin-top:10px;">
+            <label>Imunisasi TT Ibu Hamil (T1–T5)</label>
+            <select name="status_tt" class="form-control" ${!isBidanOrAdmin ? "disabled" : ""}>
+              <option value="">-- Belum Diisi --</option>
+              ${["T1","T2","T3","T4","T5"].map((t) => `<option value="${t}" ${hamilAktif.status_tt === t ? "selected" : ""}>${t}</option>`).join("")}
+            </select>
+          </div>
           ${isBidanOrAdmin ? `
             <div style="margin-top:10px;">
-              <button type="submit" class="btn btn-primary btn-sm btn-block"><i data-lucide="save"></i> Simpan Monitor K1–K6</button>
+              <button type="submit" class="btn btn-primary btn-sm btn-block"><i data-lucide="save"></i> Simpan Monitor K1–K6 &amp; TT</button>
             </div>
           ` : ""}
         </form>
@@ -1081,11 +1088,13 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           <div style="grid-column:1 / -1;"><strong style="color:var(--navy);">Transisi 1-Klik: Catat Persalinan &rarr; Nifas KF1–KF4 + Profil Bayi &amp; Imunisasi</strong></div>
           <div class="form-group"><label>Tgl Persalinan *</label><input name="tgl_persalinan" type="date" class="form-control" value="${todayISO()}" required /></div>
           <div class="form-group"><label>Cara Persalinan</label><select name="cara_persalinan" class="form-control"><option>Normal</option><option>SC (Caesar)</option><option>Vakum</option></select></div>
-          <div class="form-group"><label>Nama Bayi *</label><input name="nama_anak" class="form-control" required placeholder="Nama bayi baru lahir" /></div>
+          <div class="form-group"><label>Nama Bayi (opsional)</label><input name="nama_anak" class="form-control" placeholder="Kosongkan = Bayi Ibu ..." /></div>
           <div class="form-group"><label>Jenis Kelamin *</label><select name="jenis_kelamin" class="form-control"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
           <div class="form-group"><label>BB Lahir (kg)</label><input name="bb_lahir_kg" type="number" step="0.05" class="form-control" placeholder="3.1" /></div>
           <div class="form-group"><label>PB Lahir (cm)</label><input name="pb_lahir_cm" type="number" step="0.1" class="form-control" placeholder="49.0" /></div>
           <div class="form-group"><label>LK Lahir (cm)</label><input name="lk_lahir_cm" type="number" step="0.1" class="form-control" placeholder="34.0" /></div>
+          <div class="form-group"><label>UK Saat Lahir (mg)</label><input name="umur_kehamilan_lahir_mg" type="number" class="form-control" placeholder="38" /></div>
+          <div class="form-group"><label>Tempat di SHK</label><input name="tempat_shk" class="form-control" placeholder="Puskesmas / RS" /></div>
           <div class="form-group" style="justify-content:center;"><label><input type="checkbox" name="hb0_diberikan" checked /> Imunisasi HB0 sudah diberikan</label></div>
           <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block">Simpan Persalinan &amp; Aktifkan Nifas + Bayi</button></div>
         </form>
@@ -1270,7 +1279,7 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           try {
             const res = await apiFetch("/api/kehamilan/k-monitor", {
               method: "PUT",
-              body: { kehamilan_id: hamilAktif.id, k_monitor },
+              body: { kehamilan_id: hamilAktif.id, k_monitor, status_tt: fd.get("status_tt") || "" },
             });
             showToast(res.message, "success");
             openIbuDetailModal(ibuId, user, onUpdated);

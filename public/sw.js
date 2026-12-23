@@ -1,4 +1,4 @@
-const CACHE_NAME = "bidan-pintar-v10.0.0";
+const CACHE_NAME = "bidan-pintar-v11.0.0";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -25,7 +25,8 @@ const STATIC_ASSETS = [
   "/js/views/balita.js",
   "/js/views/laporan.js",
   "/js/views/admin.js",
-  "/js/views/profil_akun.js"
+  "/js/views/profil_akun.js",
+  "/js/views/export_spm.js"
 ];
 
 self.addEventListener("install", (event) => {

@@ -19,9 +19,16 @@ export async function onRequestPut({ request, data, env }) {
   }
 
   const cleanMonitor = parseKMonitor(body.k_monitor);
-  await env.DB.prepare(
-    "UPDATE kehamilan SET k_monitor_json = ?, updated_at = datetime('now') WHERE id = ?"
-  ).bind(JSON.stringify(cleanMonitor), kehamilanId).run();
+  const statusTt = body.status_tt !== undefined ? (String(body.status_tt || "").trim() || null) : undefined;
+  if (statusTt !== undefined) {
+    await env.DB.prepare(
+      "UPDATE kehamilan SET k_monitor_json = ?, status_tt = ?, updated_at = datetime('now') WHERE id = ?"
+    ).bind(JSON.stringify(cleanMonitor), statusTt, kehamilanId).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE kehamilan SET k_monitor_json = ?, updated_at = datetime('now') WHERE id = ?"
+    ).bind(JSON.stringify(cleanMonitor), kehamilanId).run();
+  }
 
   return jsonResponse({
     ok: true,

@@ -34,12 +34,12 @@ export async function onRequestPost({ request, data, env }) {
 
   const body = await request.json().catch(() => null);
   const kehamilanId = Number(body?.kehamilan_id);
-  if (!kehamilanId || !body?.nama_anak) {
-    return jsonResponse({ error: "kehamilan_id dan nama bayi wajib diisi." }, 400);
+  if (!kehamilanId) {
+    return jsonResponse({ error: "kehamilan_id wajib diisi." }, 400);
   }
 
   const kehamilan = await env.DB.prepare(`
-    SELECT k.*, i.posyandu_id FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.id = ? AND k.status_aktif = 1
+    SELECT k.*, i.posyandu_id, i.nama_lengkap AS nama_ibu FROM kehamilan k JOIN ibu i ON i.id = k.ibu_id WHERE k.id = ? AND k.status_aktif = 1
   `).bind(kehamilanId).first();
   if (!kehamilan) return jsonResponse({ error: "Data kehamilan aktif tidak ditemukan." }, 404);
   if (data.session.role === "bidan_desa" && Number(kehamilan.desa_id) !== Number(data.session.desa_id)) {
@@ -47,14 +47,19 @@ export async function onRequestPost({ request, data, env }) {
   }
 
   const tglPersalinan = body.tgl_persalinan || todayISO();
+  const namaBayiFinal = String(body.nama_anak || "").trim() || `Bayi Ibu ${kehamilan.nama_ibu}`;
   const resPers = await env.DB.prepare(`
-    INSERT INTO persalinan (kehamilan_id, ibu_id, desa_id, tgl_persalinan, jam_persalinan, cara_persalinan, penolong, tempat_persalinan, keadaan_ibu, komplikasi, petugas_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO persalinan (kehamilan_id, ibu_id, desa_id, tgl_persalinan, jam_persalinan, cara_persalinan, penolong, tempat_persalinan, keadaan_ibu, komplikasi, umur_kehamilan_lahir_mg, tempat_shk, tgl_kunjungan_kn_lengkap, petugas_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     kehamilanId, kehamilan.ibu_id, kehamilan.desa_id, tglPersalinan,
     body.jam_persalinan || null, body.cara_persalinan || "Normal",
     body.penolong || "Bidan", body.tempat_persalinan || "PMB / Puskesmas",
-    body.keadaan_ibu || "Sehat", body.komplikasi || null, data.session.id
+    body.keadaan_ibu || "Sehat", body.komplikasi || null,
+    body.umur_kehamilan_lahir_mg ? Number(body.umur_kehamilan_lahir_mg) : null,
+    body.tempat_shk || null,
+    body.tgl_kunjungan_kn_lengkap || null,
+    data.session.id
   ).run();
   const persalinanId = resPers.meta.last_row_id;
 
@@ -63,7 +68,7 @@ export async function onRequestPost({ request, data, env }) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).bind(
     kehamilan.ibu_id, kehamilanId, persalinanId, kehamilan.desa_id, kehamilan.posyandu_id || null,
-    body.nama_anak.trim(), body.jenis_kelamin === "P" ? "P" : "L", tglPersalinan,
+    namaBayiFinal, body.jenis_kelamin === "P" ? "P" : "L", tglPersalinan,
     body.bb_lahir_kg ? Number(body.bb_lahir_kg) : null,
     body.pb_lahir_cm ? Number(body.pb_lahir_cm) : null,
     body.lk_lahir_cm ? Number(body.lk_lahir_cm) : null,
@@ -95,6 +100,6 @@ export async function onRequestPost({ request, data, env }) {
 
   return jsonResponse({
     ok: true, persalinan_id: persalinanId, anak_id: anakId,
-    message: `Persalinan tercatat! Status ibu beralih ke Nifas (KF1–KF4) & profil bayi ${body.nama_anak} beserta ${jadwalImun.length} jadwal imunisasi telah dibuat.`,
+    message: `Persalinan tercatat! Status ibu beralih ke Nifas (KF1–KF4) & profil bayi ${namaBayiFinal} beserta ${jadwalImun.length} jadwal imunisasi telah dibuat.`,
   }, 201);
 }

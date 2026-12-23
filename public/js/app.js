@@ -10,6 +10,7 @@ import { renderPosyanduView } from "./views/posyandu.js";
 import { renderRekapPosyanduView } from "./views/rekap_posyandu.js";
 import { renderWargaView } from "./views/warga.js";
 import { renderProfilAkunView } from "./views/profil_akun.js";
+import { renderExportSpmView } from "./views/export_spm.js";
 
 const appEl = document.getElementById("app");
 let currentUser = null;
@@ -34,13 +35,14 @@ function getMenuForRole(role) {
   if (role === "bidan_desa") {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
-      { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
-      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
@@ -50,7 +52,9 @@ function getMenuForRole(role) {
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
-      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
@@ -60,6 +64,7 @@ function getMenuForRole(role) {
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
     { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
     { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
+    { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
     { id: "laporan", label: "Arsip & Excel", icon: "archive" },
   ];
 }
@@ -212,6 +217,7 @@ function renderShell() {
   else if (currentRoute === "nifas") renderPersalinanNifasView(contentEl, currentUser);
   else if (currentRoute === "balita") renderBalitaView(contentEl, currentUser, routeParams);
   else if (currentRoute === "laporan") renderLaporanView(contentEl, currentUser);
+  else if (currentRoute === "spm") renderExportSpmView(contentEl, currentUser);
   else if (currentRoute === "koordinator") renderKoordinatorView(contentEl);
   else if (currentRoute === "admin") renderSuperAdminView(contentEl);
   else if (currentRoute === "akun") renderProfilAkunView(contentEl, currentUser, (u) => { currentUser = u; saveLocalUser(u); renderShell(); });

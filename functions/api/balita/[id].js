@@ -60,7 +60,7 @@ export async function onRequestPut({ params, request, data, env }) {
 }
 
 export async function onRequestDelete({ params, data, env }) {
-  const err = requireRoles(data.session, ["super_admin", "bidan_desa", "warga"]);
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa"]);
   if (err) return err;
 
   const anakId = Number(params.id);

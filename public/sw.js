@@ -1,4 +1,4 @@
-const CACHE_NAME = "bidan-pintar-v11.0.0";
+const CACHE_NAME = "bidan-pintar-v11.0.1";
 const STATIC_ASSETS = [
   "/",
   "/index.html",

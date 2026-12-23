@@ -41,8 +41,7 @@ function getMenuForRole(role) {
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
-      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
-    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
@@ -53,8 +52,7 @@ function getMenuForRole(role) {
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
-      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
-    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }

@@ -71,6 +71,20 @@ function downloadAnc12TExcel(desaName, bulan, tahun, ancRows) {
   }
 
   const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+  if (ws["!ref"]) {
+    const rng = window.XLSX.utils.decode_range(ws["!ref"]);
+    for (let R = rng.s.r; R <= rng.e.r; R++) {
+      const lblCell = ws[window.XLSX.utils.encode_cell({ r: R, c: 0 })];
+      if (lblCell && String(lblCell.v || "").trim() === "NIK BUMIL") {
+        const nikCell = ws[window.XLSX.utils.encode_cell({ r: R, c: 3 })];
+        if (nikCell && nikCell.v !== "") {
+          nikCell.v = String(nikCell.v);
+          nikCell.t = "s";
+          nikCell.z = "@";
+        }
+      }
+    }
+  }
   ws["!cols"] = [{ wch: 6 }, { wch: 30 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
   window.XLSX.utils.book_append_sheet(wb, ws, `${NAMA_BULAN[bulan - 1]}`.slice(0, 31));
   const safeDesa = String(desaName || "Desa").replace(/\s+/g, "_");
@@ -192,7 +206,7 @@ export async function renderExportSpmView(container, user) {
           b.onclick = () => copyTableAsTSV(res[b.dataset.key] || [], b.dataset.title);
         });
         box.querySelectorAll(".btn-dl-spm").forEach((b) => {
-          b.onclick = () => exportSingleSheetExcel(b.dataset.fname, desaName, res[b.dataset.key] || [], `${state.tahun}-0${state.triwulan}`);
+          b.onclick = () => exportSingleSheetExcel(b.dataset.fname, desaName, res[b.dataset.key] || [], `TW${state.triwulan}_${state.tahun}`);
         });
       } else {
         const ancRows = res.anc_12t || [];

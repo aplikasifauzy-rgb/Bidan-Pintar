@@ -1,11 +1,13 @@
 import { showToast } from "./utils.js";
 
 const TEXT_COLUMNS = new Set([
-  "nik", "nik_ibu", "nik_anak", "no_wa", "no_wa_bidan", "no_wa_kader", "no_hp", "kode_desa", "kode_qr", "rt", "rw"
+  "nik", "nik_ibu", "nik_anak", "no_nik", "no_kk", "no_wa", "no_wa_bidan", "no_wa_kader", "no_hp", "kode_desa", "kode_qr", "rt", "rw"
 ]);
 
 function bulanTahunLabel(ym) {
-  const [y, m] = String(ym || new Date().toISOString().slice(0, 7)).split("-");
+  const raw = String(ym || new Date().toISOString().slice(0, 7));
+  if (/^TW[1-4][_\-]\d{4}$/i.test(raw)) return raw.replace("-", "_");
+  const [y, m] = raw.split("-");
   const namaBulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   return `${namaBulan[Number(m) - 1] || m}${y}`;
 }
@@ -25,7 +27,7 @@ function buildSheetWithTextFormat(rows) {
   // Aturan Mutlak: Paksa kolom NIK, No. WA, Kode Desa, RT/RW menjadi tipe String ('s') dan format '@'
   for (let C = range.s.c; C <= range.e.c; C++) {
     const headerKey = String(keys[C] || "").toLowerCase();
-    const isTextCol = TEXT_COLUMNS.has(headerKey) || headerKey.includes("nik") || headerKey.includes("wa") || headerKey.includes("hp");
+    const isTextCol = TEXT_COLUMNS.has(headerKey) || headerKey.includes("nik") || headerKey.includes("wa") || headerKey.includes("hp") || headerKey.includes("kk");
     if (isTextCol) {
       for (let R = range.s.r + 1; R <= range.e.r; R++) {
         const cellAddr = window.XLSX.utils.encode_cell({ r: R, c: C });

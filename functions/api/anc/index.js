@@ -159,8 +159,15 @@ export async function onRequestPut({ request, data, env }) {
         bb_kg = ?,
         lila_cm = ?,
         tfu_cm = ?,
+        presentasi_janin = ?,
         djj_bpm = ?,
+        status_tt = ?,
         hb_gdl = ?,
+        tes_kehamilan = ?,
+        hasil_triple_e = ?,
+        gds_mgdl = ?,
+        usg_dokter = ?,
+        skrining_jiwa = ?,
         tablet_fe = ?,
         keluhan_anc = ?,
         tindakan = ?,
@@ -177,8 +184,15 @@ export async function onRequestPut({ request, data, env }) {
     bbKg,
     lilaCm,
     tfuCm,
+    body.presentasi_janin !== undefined ? (body.presentasi_janin || null) : existing.presentasi_janin,
     djjBpm,
+    body.status_tt !== undefined ? (body.status_tt || null) : existing.status_tt,
     hbGdl,
+    body.tes_kehamilan !== undefined ? (body.tes_kehamilan || null) : existing.tes_kehamilan,
+    body.hasil_triple_e !== undefined ? (body.hasil_triple_e || null) : existing.hasil_triple_e,
+    body.gds_mgdl !== undefined ? toNumOrNull(body.gds_mgdl) : existing.gds_mgdl,
+    body.usg_dokter !== undefined ? (body.usg_dokter || null) : existing.usg_dokter,
+    body.skrining_jiwa !== undefined ? (body.skrining_jiwa || null) : existing.skrining_jiwa,
     tabletFe,
     body.keluhan_anc || null,
     body.tindakan || null,
@@ -191,19 +205,21 @@ export async function onRequestPut({ request, data, env }) {
 
   // Sinkronkan ulang status RESTI & jadwal kontrol pada kehamilan dari ANC terbaru
   const latestAnc = await env.DB.prepare(
-    "SELECT is_risti, alasan_risti, jadwal_kontrol_berikutnya FROM anc WHERE kehamilan_id = ? ORDER BY tgl_periksa DESC, id DESC LIMIT 1"
+    "SELECT is_risti, alasan_risti, jadwal_kontrol_berikutnya, status_tt FROM anc WHERE kehamilan_id = ? ORDER BY tgl_periksa DESC, id DESC LIMIT 1"
   ).bind(existing.kehamilan_id).first();
 
   if (latestAnc) {
     await env.DB.prepare(`
       UPDATE kehamilan
       SET is_risti = ?,
+          status_tt = COALESCE(?, status_tt),
           faktor_risti = ?,
           jadwal_kontrol_berikutnya = COALESCE(?, jadwal_kontrol_berikutnya),
           updated_at = datetime('now')
       WHERE id = ?
     `).bind(
       latestAnc.is_risti,
+      latestAnc.status_tt || null,
       latestAnc.is_risti ? (latestAnc.alasan_risti || null) : null,
       latestAnc.jadwal_kontrol_berikutnya || null,
       existing.kehamilan_id

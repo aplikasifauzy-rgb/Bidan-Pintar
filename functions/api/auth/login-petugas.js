@@ -49,6 +49,7 @@ export async function onRequestPost({ request, env }) {
     type: "petugas",
     id: user.id,
     username: user.username,
+    no_hp: user.no_hp || "",
     nama_lengkap: user.nama_lengkap,
     role: user.role,
     desa_id: user.desa_id,

@@ -23,7 +23,7 @@ export async function onRequestGet({ data, env }) {
     });
   } else {
     const u = await env.DB.prepare(`
-      SELECT u.id, u.username, u.nama_lengkap, u.role, u.desa_id, d.nama_desa,
+      SELECT u.id, u.username, u.no_hp, u.nama_lengkap, u.role, u.desa_id, d.nama_desa,
              u.posyandu_id, p.nama_posyandu, p.dusun, u.status_aktif
       FROM users u
       LEFT JOIN desa d ON d.id = u.desa_id

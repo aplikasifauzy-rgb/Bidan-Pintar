@@ -80,7 +80,7 @@ export async function generateDummyForDesa(db, desaId, todayStr = "2026-12-21", 
         dusun, rt, rw, gol_darah, tipe_kontak, no_wa, nama_pemilik_wa,
         status_verifikasi, status_kia, status_meninggal, tgl_meninggal, alasan_meninggal,
         status_aktif, is_dummy, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
     `).bind(
       kodeQr, nik, namaIbu, tglLahirIbu, suami, desaId, posId,
       dusun, rt, rw, ["A", "B", "AB", "O"][i % 4], tipeKontak, noWa, pemilikWa,

@@ -26,16 +26,17 @@ export async function onRequestGet({ request, data, env }) {
   const today = todayISO();
 
   let startDate, endDate, periodeLabel;
+  const lastDayOfMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
   if (mode === "bulanan") {
     const mm = String(bulan).padStart(2, "0");
     startDate = `${tahun}-${mm}-01`;
-    endDate = `${tahun}-${mm}-31`;
+    endDate = `${tahun}-${mm}-${String(lastDayOfMonth(tahun, bulan)).padStart(2, "0")}`;
     periodeLabel = `${tahun}-${mm}`;
   } else {
     const startM = (triwulan - 1) * 3 + 1;
     const endM = startM + 2;
     startDate = `${tahun}-${String(startM).padStart(2, "0")}-01`;
-    endDate = `${tahun}-${String(endM).padStart(2, "0")}-31`;
+    endDate = `${tahun}-${String(endM).padStart(2, "0")}-${String(lastDayOfMonth(tahun, endM)).padStart(2, "0")}`;
     periodeLabel = `TW${triwulan}_${tahun}`;
   }
 

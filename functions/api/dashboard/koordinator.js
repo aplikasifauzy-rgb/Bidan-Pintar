@@ -16,7 +16,9 @@ export async function onRequestGet({ data, env }) {
       (SELECT COUNT(*) FROM persalinan p WHERE p.desa_id = d.id) AS total_persalinan,
       (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_aktif = 1) AS balita_aktif,
       (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_aktif = 1 AND a.is_stunting_alert = 1) AS balita_alert_gizi,
-      (SELECT COUNT(*) FROM keluhan_warga kw WHERE kw.desa_id = d.id AND kw.status != 'selesai' AND kw.tingkat = 'bahaya') AS keluhan_bahaya
+      (SELECT COUNT(*) FROM keluhan_warga kw WHERE kw.desa_id = d.id AND kw.status != 'selesai' AND kw.tingkat = 'bahaya') AS keluhan_bahaya,
+      (SELECT COUNT(*) FROM ibu i WHERE i.desa_id = d.id AND i.status_aktif = 1 AND i.status_meninggal = 1) AS ibu_meninggal,
+      (SELECT COUNT(*) FROM anak a WHERE a.desa_id = d.id AND a.status_aktif = 1 AND a.status_meninggal = 1) AS balita_meninggal
     FROM desa d
     ORDER BY d.aktif DESC, d.nama_desa ASC
   `).bind(plus14).all();

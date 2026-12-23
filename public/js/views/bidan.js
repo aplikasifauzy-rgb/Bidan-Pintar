@@ -244,9 +244,8 @@ export async function renderRadarView(container, user) {
               }).join("")}
             </div>
           `}
-        </div>
-
-        </div></details>
+          </div>
+        </details>
 
         <!-- PENGINGAT IMUNISASI BALITA JATUH TEMPO (PULL-DOWN) -->
         ${(imunisasi_jatuh_tempo || []).length > 0 ? `
@@ -275,10 +274,10 @@ export async function renderRadarView(container, user) {
                 `;
               }).join("")}
             </div>
-          </div>
+            </div>
+          </details>
         ` : ""}
 
-        </div></details>
         <!-- ZONA KUNING (PULL-DOWN) -->
         <details class="bp-accordion accent-gold">
           <summary><div class="acc-left"><span class="icon-badge gold"><i data-lucide="calendar-clock"></i></span><span>JADWAL MINGGU INI — Kontrol ANC &amp; Nifas (${zona_kuning.length})</span></div><i data-lucide="chevron-down" class="acc-chevron"></i></summary>
@@ -305,9 +304,8 @@ export async function renderRadarView(container, user) {
               }).join("")}
             </div>
           `}
-        </div>
-
-        </div></details>
+          </div>
+        </details>
 
         <!-- REKAP TITIP PESAN PER KADER (PULL-DOWN) -->
         ${titip_pesan_kader.length > 0 ? `

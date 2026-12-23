@@ -483,7 +483,7 @@ function exportRekapF4Excel(jenis, payload) {
   ws["!cols"] = [{ wch: 6 }, { wch: 16 }];
   window.XLSX.utils.book_append_sheet(wb, ws, `${namaBulan}_${tahun}`.slice(0, 31));
   const safeDesa = String(desa?.nama_desa || "Desa").replace(/\s+/g, "_");
-  const filename = `Rekap_${jenis}_${safeDesa}_${namaBulan}${tahun}_F4.xlsx`;
+  const filename = `Rekap_${jenis}_${safeDesa}_${namaBulan}${tahun}_RekapBulanan.xlsx`;
   window.XLSX.writeFile(wb, filename);
   showToast(`Excel Rekap Bulanan (${filename}) berhasil diunduh.`, "success");
 }
@@ -498,7 +498,7 @@ function exportRekapF4Pdf(jenis, payload) {
 
   const win = window.open("", "_blank");
   if (!win) {
-    showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF F4.", "error");
+    showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF Rekap Bulanan.", "error");
     return;
   }
   win.document.write(`<!DOCTYPE html>

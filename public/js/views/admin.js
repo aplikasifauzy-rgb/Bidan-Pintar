@@ -82,15 +82,17 @@ export async function renderKoordinatorView(container) {
 export async function renderSuperAdminView(container) {
   container.innerHTML = `<div class="card">Memuat Pengaturan Master...</div>`;
   try {
-    const [desaRes, posRes, userRes, dummyRes] = await Promise.all([
+    const [desaRes, posRes, userRes, dummyRes, linksRes] = await Promise.all([
       apiFetch("/api/master/desa"),
       apiFetch("/api/master/posyandu"),
       apiFetch("/api/master/users"),
       apiFetch("/api/master/dummy"),
+      apiFetch("/api/master/links?kategori=siklus_hidup").catch(() => ({ data: [] })),
     ]);
     const desaList = desaRes.data || [];
     const posList = posRes.data || [];
     const users = userRes.data || [];
+    const linksList = linksRes.data || [];
     const nowY = todayISO().slice(0, 4);
 
     container.innerHTML = `
@@ -140,6 +142,39 @@ export async function renderSuperAdminView(container) {
         <button id="btn-sa-arsip" class="btn btn-excel btn-sm"><i data-lucide="download"></i> Download Arsip Excel Multi-Tab</button>
       </div>
 
+      <div class="card" style="border-top:4px solid var(--gold);">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="external-link"></i></span> Link Laporan Siklus Hidup (Khusus Menu Kader)</h3>
+            <small style="color:var(--text-muted);">Link dibuka langsung di browser. Hanya tampil di akun Kader Posyandu.</small>
+          </div>
+          <button id="btn-add-link" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Tambah Link</button>
+        </div>
+        ${linksList.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Belum ada link Laporan Siklus Hidup. Klik <strong>+ Tambah Link</strong> untuk menambahkan.</p>` : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Judul &amp; Keterangan</th><th>URL Form</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>
+                ${linksList.map((lk) => `
+                  <tr>
+                    <td><strong>${esc(lk.judul)}</strong>${lk.deskripsi ? `<br><small style="color:var(--text-muted);">${esc(lk.deskripsi)}</small>` : ""}</td>
+                    <td><a href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all; font-size:0.84rem;">${esc(lk.url)}</a></td>
+                    <td><span class="badge ${lk.aktif ? "badge-green" : "badge-gold"}">${lk.aktif ? "AKTIF" : "NON-AKTIF"}</span></td>
+                    <td>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn btn-outline btn-sm btn-toggle-link" data-id="${lk.id}" data-next="${lk.aktif ? 0 : 1}">${lk.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+                        <button class="btn btn-outline btn-sm btn-edit-link" data-id="${lk.id}">Edit</button>
+                        <button class="btn btn-danger btn-sm btn-del-link" data-id="${lk.id}" data-judul="${esc(lk.judul)}">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+
       <div class="card">
         <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge gold"><i data-lucide="map"></i></span> Master Desa (${desaList.length} Desa)</h3>
         <div class="table-wrap">
@@ -155,6 +190,7 @@ export async function renderSuperAdminView(container) {
                   <td>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                       <button class="btn btn-sm ${d.aktif ? "btn-outline" : "btn-primary"} btn-toggle-desa" data-id="${d.id}" data-next="${d.aktif ? 0 : 1}">${d.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+                      <button class="btn btn-sm btn-accent btn-add-pos-desa" data-desa-id="${d.id}">+ Posyandu</button>
                       <button class="btn btn-sm btn-outline btn-edit-desa" data-id="${d.id}">Edit</button>
                       <button class="btn btn-sm btn-danger btn-del-desa" data-id="${d.id}" data-nama="${esc(d.nama_desa)}">Hapus</button>
                     </div>
@@ -167,13 +203,22 @@ export async function renderSuperAdminView(container) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge green"><i data-lucide="shield"></i></span> Semua Akun Petugas (${users.length})</h3>
+        <div class="card-header">
+          <h3 class="card-title"><span class="icon-badge green"><i data-lucide="shield"></i></span> Semua Akun Petugas (${users.length})</h3>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="sa-filter-user-desa" class="form-control" style="min-height:36px; width:auto;">
+              <option value="">Semua Desa / Wilayah</option>
+              ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}
+            </select>
+            <button id="btn-add-user-inline" class="btn btn-primary btn-sm">+ Tambah Akun</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Wilayah</th><th>Aksi</th></tr></thead>
-            <tbody>
+            <tbody id="sa-users-tbody">
               ${users.map((u) => `
-                <tr>
+                <tr data-desa-id="${u.desa_id || ""}">
                   <td><strong>${esc(u.username)}</strong><br><small>${esc(u.no_hp || "-")}</small></td>
                   <td>${esc(u.nama_lengkap)}</td>
                   <td><span class="badge badge-navy">${esc(u.role)}</span></td>
@@ -193,18 +238,32 @@ export async function renderSuperAdminView(container) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="map-pin"></i></span> Master Posyandu (${posList.length})</h3>
+        <div class="card-header">
+          <h3 class="card-title"><span class="icon-badge navy"><i data-lucide="map-pin"></i></span> Master Posyandu per Desa (${posList.length})</h3>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="sa-filter-pos-desa" class="form-control" style="min-height:36px; width:auto;">
+              <option value="">Semua Desa</option>
+              ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}
+            </select>
+            <button id="btn-add-pos-inline" class="btn btn-primary btn-sm">+ Tambah Posyandu</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Desa</th><th>Posyandu</th><th>Dusun</th><th>Kader PJ &amp; WA</th><th>Aksi</th></tr></thead>
-            <tbody>
+            <thead><tr><th>Desa</th><th>Posyandu</th><th>Dusun &amp; Jadwal</th><th>Kader PJ &amp; WA</th><th>Aksi</th></tr></thead>
+            <tbody id="sa-pos-tbody">
               ${posList.map((p) => `
-                <tr>
+                <tr data-desa-id="${p.desa_id || ""}">
                   <td>${esc(p.nama_desa)}</td>
                   <td><strong>${esc(p.nama_posyandu)}</strong></td>
-                  <td>${esc(p.dusun)}</td>
+                  <td>${esc(p.dusun)}${p.jadwal_rutin ? `<br><small style="color:var(--text-muted);">${esc(p.jadwal_rutin)}</small>` : ""}</td>
                   <td>${esc(p.nama_kader_pj || "-")} (${esc(p.no_wa_kader || "-")})</td>
-                  <td><button class="btn btn-danger btn-sm btn-sa-del-pos" data-id="${p.id}" data-nama="${esc(p.nama_posyandu)}">Hapus</button></td>
+                  <td>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="btn btn-outline btn-sm btn-sa-edit-pos" data-id="${p.id}">Edit</button>
+                      <button class="btn btn-danger btn-sm btn-sa-del-pos" data-id="${p.id}" data-nama="${esc(p.nama_posyandu)}">Hapus</button>
+                    </div>
+                  </td>
                 </tr>
               `).join("")}
             </tbody>
@@ -347,27 +406,67 @@ export async function renderSuperAdminView(container) {
       };
     });
 
-    document.getElementById("btn-add-posyandu").onclick = () => {
-      openModal("Tambah Master Posyandu", `
-        <form id="form-add-pos" class="form-grid">
-          <div class="form-group"><label>Desa *</label><select name="desa_id" class="form-control">${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}</select></div>
-          <div class="form-group"><label>Nama Posyandu *</label><input name="nama_posyandu" class="form-control" required placeholder="ANGGREK / MELATI" /></div>
-          <div class="form-group"><label>Dusun / Blok *</label><input name="dusun" class="form-control" required placeholder="Blok 1" /></div>
-          <div class="form-group"><label>Nama Kader PJ</label><input name="nama_kader_pj" class="form-control" /></div>
-          <div class="form-group"><label>No. WA Kader</label><input name="no_wa_kader" class="form-control" placeholder="08..." /></div>
-          <button type="submit" class="btn btn-primary btn-block">Simpan Posyandu</button>
-        </form>
-      `);
-      document.getElementById("form-add-pos").onsubmit = async (e) => {
-        e.preventDefault();
+    document.getElementById("btn-add-link").onclick = () => openLinkModal(null, reload);
+    container.querySelectorAll(".btn-edit-link").forEach((b) => {
+      b.onclick = () => {
+        const lk = linksList.find((x) => Number(x.id) === Number(b.dataset.id));
+        if (lk) openLinkModal(lk, reload);
+      };
+    });
+    container.querySelectorAll(".btn-toggle-link").forEach((b) => {
+      b.onclick = async () => {
         try {
-          await apiFetch("/api/master/posyandu", { method: "POST", body: Object.fromEntries(new FormData(e.target).entries()) });
-          showToast("Posyandu ditambahkan.", "success");
-          closeModal();
+          const res = await apiFetch("/api/master/links", { method: "PUT", body: { id: Number(b.dataset.id), aktif: Number(b.dataset.next) } });
+          showToast(res.message, "success");
           reload();
         } catch (err) { showToast(err.message, "error"); }
       };
+    });
+    container.querySelectorAll(".btn-del-link").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(`Hapus link "${b.dataset.judul}"?`)) return;
+        try {
+          const res = await apiFetch(`/api/master/links?id=${b.dataset.id}`, { method: "DELETE" });
+          showToast(res.message, "success");
+          reload();
+        } catch (err) { showToast(err.message, "error"); }
+      };
+    });
+
+    document.getElementById("btn-add-user-inline").onclick = () => openUserModal(null, desaList, posList, reload);
+    document.getElementById("btn-add-posyandu").onclick = () => openAdminPosyanduModal(null, desaList, "", reload);
+    document.getElementById("btn-add-pos-inline").onclick = () => {
+      const selDesa = document.getElementById("sa-filter-pos-desa")?.value || "";
+      openAdminPosyanduModal(null, desaList, selDesa, reload);
     };
+    container.querySelectorAll(".btn-add-pos-desa").forEach((b) => {
+      b.onclick = () => openAdminPosyanduModal(null, desaList, b.dataset.desaId, reload);
+    });
+    container.querySelectorAll(".btn-sa-edit-pos").forEach((b) => {
+      b.onclick = () => {
+        const p = posList.find((x) => Number(x.id) === Number(b.dataset.id));
+        if (p) openAdminPosyanduModal(p, desaList, String(p.desa_id || ""), reload);
+      };
+    });
+
+    const filterUserDesa = document.getElementById("sa-filter-user-desa");
+    if (filterUserDesa) {
+      filterUserDesa.onchange = (e) => {
+        const val = e.target.value;
+        document.querySelectorAll("#sa-users-tbody tr").forEach((tr) => {
+          tr.style.display = (!val || tr.dataset.desaId === val) ? "" : "none";
+        });
+      };
+    }
+    const filterPosDesa = document.getElementById("sa-filter-pos-desa");
+    if (filterPosDesa) {
+      filterPosDesa.onchange = (e) => {
+        const val = e.target.value;
+        document.querySelectorAll("#sa-pos-tbody tr").forEach((tr) => {
+          tr.style.display = (!val || tr.dataset.desaId === val) ? "" : "none";
+        });
+      };
+    }
   } catch (err) {
     container.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
   }
@@ -411,40 +510,72 @@ function openDesaModal(existing, onSaved) {
 
 function openUserModal(existing, desaList, posList, onSaved) {
   const isEdit = Boolean(existing);
+  const initRole = existing?.role || "bidan_desa";
+  const initDesaId = existing?.desa_id ? String(existing.desa_id) : "";
+  const initPosId = existing?.posyandu_id ? String(existing.posyandu_id) : "";
+
   openModal(isEdit ? `Edit Petugas — @${existing.username}` : "Tambah Akun Petugas Baru", `
     <form id="form-user-modal" class="form-grid cols-2">
       ${!isEdit ? `
-        <div class="form-group"><label>Username *</label><input name="username" class="form-control" required /></div>
+        <div class="form-group"><label>Username *</label><input name="username" class="form-control" required placeholder="Contoh: bidandesa / kaderanggrek" /></div>
         <div class="form-group"><label>Password *</label><input name="password" class="form-control" value="abc12345" required minlength="6" /></div>
       ` : ""}
       <div class="form-group"><label>Nama Lengkap *</label><input name="nama_lengkap" class="form-control" required value="${esc(existing?.nama_lengkap || "")}" /></div>
-      <div class="form-group"><label>No. HP</label><input name="no_hp" class="form-control" inputmode="tel" value="${esc(existing?.no_hp || "")}" /></div>
+      <div class="form-group"><label>No. HP</label><input name="no_hp" class="form-control" inputmode="tel" value="${esc(existing?.no_hp || "")}" placeholder="08..." /></div>
       <div class="form-group">
         <label>Peran *</label>
-        <select name="role" class="form-control">
-          <option value="bidan_desa" ${existing?.role === "bidan_desa" ? "selected" : ""}>Bidan Desa</option>
-          <option value="kader_posyandu" ${existing?.role === "kader_posyandu" ? "selected" : ""}>Kader Posyandu</option>
-          <option value="bidan_koordinator" ${existing?.role === "bidan_koordinator" ? "selected" : ""}>Bidan Koordinator</option>
-          <option value="super_admin" ${existing?.role === "super_admin" ? "selected" : ""}>Super Admin</option>
+        <select name="role" id="user-role-sel" class="form-control">
+          <option value="bidan_desa" ${initRole === "bidan_desa" ? "selected" : ""}>Bidan Desa</option>
+          <option value="kader_posyandu" ${initRole === "kader_posyandu" ? "selected" : ""}>Kader Posyandu</option>
+          <option value="bidan_koordinator" ${initRole === "bidan_koordinator" ? "selected" : ""}>Bidan Koordinator</option>
+          <option value="super_admin" ${initRole === "super_admin" ? "selected" : ""}>Super Admin</option>
         </select>
       </div>
       <div class="form-group">
-        <label>Desa</label>
-        <select name="desa_id" class="form-control">
+        <label id="user-desa-label">Desa</label>
+        <select name="desa_id" id="user-desa-sel" class="form-control">
           <option value="">-- Semua Wilayah --</option>
-          ${desaList.map((d) => `<option value="${d.id}" ${Number(existing?.desa_id) === Number(d.id) ? "selected" : ""}>${esc(d.nama_desa)}</option>`).join("")}
+          ${desaList.map((d) => `<option value="${d.id}" ${String(d.id) === initDesaId ? "selected" : ""}>${esc(d.nama_desa)}</option>`).join("")}
         </select>
       </div>
       <div class="form-group" style="grid-column:1 / -1;">
-        <label>Posyandu (khusus Kader)</label>
-        <select name="posyandu_id" class="form-control">
-          <option value="">-- Opsional --</option>
-          ${posList.map((p) => `<option value="${p.id}" ${Number(existing?.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_desa)} - ${esc(p.nama_posyandu)}</option>`).join("")}
+        <label id="user-pos-label">Posyandu (khusus Kader Posyandu)</label>
+        <select name="posyandu_id" id="user-pos-sel" class="form-control">
+          <option value="">-- Pilih Posyandu --</option>
         </select>
       </div>
       <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block">${isEdit ? "Simpan Perubahan User" : "Buat Akun Petugas"}</button></div>
     </form>
   `);
+
+  const roleSel = document.getElementById("user-role-sel");
+  const desaSel = document.getElementById("user-desa-sel");
+  const posSel = document.getElementById("user-pos-sel");
+  const desaLbl = document.getElementById("user-desa-label");
+  const posLbl = document.getElementById("user-pos-label");
+
+  const syncPosOptions = (selectedPosId = "") => {
+    const dId = desaSel.value;
+    const filtered = dId ? posList.filter((p) => String(p.desa_id) === dId) : posList;
+    posSel.innerHTML = `<option value="">-- ${dId ? "Pilih Posyandu di Desa Ini" : "Opsional / Pilih Desa Dulu"} --</option>` +
+      filtered.map((p) => `<option value="${p.id}" ${String(p.id) === String(selectedPosId) ? "selected" : ""}>${esc(p.nama_desa)} - ${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
+  };
+
+  const syncRequirements = () => {
+    const r = roleSel.value;
+    const needDesa = r === "bidan_desa" || r === "kader_posyandu";
+    const needPos = r === "kader_posyandu";
+    desaSel.required = needDesa;
+    posSel.required = needPos;
+    desaLbl.textContent = needDesa ? "Desa *" : "Desa (opsional)";
+    posLbl.textContent = needPos ? "Posyandu Tugas Kader *" : "Posyandu (khusus Kader)";
+  };
+
+  syncPosOptions(initPosId);
+  syncRequirements();
+  desaSel.onchange = () => syncPosOptions("");
+  roleSel.onchange = syncRequirements;
+
   document.getElementById("form-user-modal").onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target).entries());
@@ -454,6 +585,72 @@ function openUserModal(existing, desaList, posList, onSaved) {
         showToast(res.message, "success");
       } else {
         const res = await apiFetch("/api/master/users", { method: "POST", body });
+        showToast(res.message, "success");
+      }
+      closeModal();
+      if (onSaved) onSaved();
+    } catch (err) { showToast(err.message, "error"); }
+  };
+}
+
+function openAdminPosyanduModal(existing, desaList, preselectedDesaId, onSaved) {
+  const isEdit = Boolean(existing);
+  const chosenDesa = isEdit ? String(existing.desa_id || "") : String(preselectedDesaId || "");
+  openModal(isEdit ? `Edit Posyandu — ${existing.nama_posyandu}` : "Tambah Posyandu per Desa", `
+    <form id="form-sa-posyandu" class="form-grid">
+      <div class="form-group">
+        <label>Desa *</label>
+        <select name="desa_id" class="form-control" required ${isEdit ? "disabled" : ""}>
+          <option value="">-- Pilih Desa --</option>
+          ${desaList.map((d) => `<option value="${d.id}" ${String(d.id) === chosenDesa ? "selected" : ""}>${esc(d.nama_desa)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group"><label>Nama Posyandu *</label><input name="nama_posyandu" class="form-control" required value="${esc(existing?.nama_posyandu || "")}" placeholder="ANGGREK / MELATI" /></div>
+      <div class="form-group"><label>Dusun / Blok *</label><input name="dusun" class="form-control" required value="${esc(existing?.dusun || "")}" placeholder="Blok 1" /></div>
+      <div class="form-group"><label>Jadwal Rutin Bulanan</label><input name="jadwal_rutin" class="form-control" value="${esc(existing?.jadwal_rutin || "")}" placeholder="Tanggal 10 setiap bulan" /></div>
+      <div class="form-group"><label>Nama Kader PJ</label><input name="nama_kader_pj" class="form-control" value="${esc(existing?.nama_kader_pj || "")}" /></div>
+      <div class="form-group"><label>No. WA Kader PJ</label><input name="no_wa_kader" class="form-control" inputmode="tel" value="${esc(existing?.no_wa_kader || "")}" placeholder="08..." /></div>
+      <button type="submit" class="btn btn-primary btn-block">${isEdit ? "Simpan Perubahan Posyandu" : "Simpan Posyandu"}</button>
+    </form>
+  `);
+  document.getElementById("form-sa-posyandu").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      if (isEdit) {
+        const res = await apiFetch("/api/master/posyandu", { method: "PUT", body: { id: existing.id, ...body } });
+        showToast(res.message, "success");
+      } else {
+        const res = await apiFetch("/api/master/posyandu", { method: "POST", body });
+        showToast(res.message, "success");
+      }
+      closeModal();
+      if (onSaved) onSaved();
+    } catch (err) { showToast(err.message, "error"); }
+  };
+}
+
+function openLinkModal(existing, onSaved) {
+  const isEdit = Boolean(existing);
+  openModal(isEdit ? `Edit Link — ${existing.judul}` : "Tambah Link Laporan Siklus Hidup", `
+    <div class="alert alert-gold">Link ini akan muncul pada menu <strong>Laporan Siklus Hidup</strong> (hanya untuk akun Kader) dan langsung dibuka di browser.</div>
+    <form id="form-sa-link" class="form-grid">
+      <div class="form-group"><label>Judul Form *</label><input name="judul" class="form-control" required value="${esc(existing?.judul || "")}" placeholder="Contoh: Laporan Siklus Hidup Bulanan" /></div>
+      <div class="form-group"><label>URL Google Form / Tautan *</label><input name="url" type="url" class="form-control" required value="${esc(existing?.url || "")}" placeholder="https://forms.gle/... atau https://docs.google.com/forms/..." /></div>
+      <div class="form-group"><label>Keterangan Singkat (opsional)</label><input name="deskripsi" class="form-control" value="${esc(existing?.deskripsi || "")}" placeholder="Contoh: Diisi setiap akhir bulan oleh kader posyandu" /></div>
+      <div class="form-group"><label>Urutan Tampil</label><input name="urutan" type="number" min="1" class="form-control" value="${Number(existing?.urutan || 1)}" /></div>
+      <button type="submit" class="btn btn-primary btn-block">${isEdit ? "Simpan Perubahan Link" : "Simpan Link"}</button>
+    </form>
+  `);
+  document.getElementById("form-sa-link").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { kategori: "siklus_hidup", ...Object.fromEntries(new FormData(e.target).entries()) };
+    try {
+      if (isEdit) {
+        const res = await apiFetch("/api/master/links", { method: "PUT", body: { id: existing.id, ...body } });
+        showToast(res.message, "success");
+      } else {
+        const res = await apiFetch("/api/master/links", { method: "POST", body });
         showToast(res.message, "success");
       }
       closeModal();

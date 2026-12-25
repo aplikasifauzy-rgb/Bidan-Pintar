@@ -2,7 +2,6 @@ import { apiFetch } from "../api.js";
 import {
   downloadTemplateImporExcel,
   exportMultiSheetExcel,
-  shareMultiSheetExcelWA,
   parseImportExcelFile,
 } from "../excel.js";
 import { esc, refreshIcons, showToast, todayISO } from "../utils.js";
@@ -52,7 +51,7 @@ export async function renderLaporanView(container, user) {
           </div>
         ` : ""}
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;"><button id="btn-dl-arsip-tahun" class="btn btn-excel"><i data-lucide="file-spreadsheet"></i> Download Arsip 1 Tahun (.xlsx)</button><button id="btn-wa-arsip-tahun" class="btn btn-wa"><i data-lucide="send"></i> Kirim Arsip via WA</button></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;"><button id="btn-dl-arsip-tahun" class="btn btn-excel"><i data-lucide="file-spreadsheet"></i> Download Arsip 1 Tahun (.xlsx)</button></div>
     </div>
 
     <div class="card">
@@ -139,25 +138,6 @@ export async function renderLaporanView(container, user) {
       const qs = new URLSearchParams({ tahun, ...(desa_id && desa_id !== "all" ? { desa_id } : {}) });
       const res = await apiFetch(`/api/laporan/arsip?${qs}`);
       exportMultiSheetExcel(`Arsip_Tahunan_${tahun}`, res.wilayah, {
-        Ringkasan_Tahunan: res.ringkasan,
-        Ibu_Hamil_Kehamilan: res.ibu_hamil_kehamilan,
-        Pemeriksaan_ANC: res.pemeriksaan_anc,
-        Persalinan_Nifas: res.persalinan_nifas,
-        Data_Bayi_Balita: res.data_bayi_balita,
-        Imunisasi_12Bln: res.rekap_imunisasi,
-        Kemandirian_12Bln: res.rekap_kemandirian,
-        Penimbangan_12Bln: res.rekap_penimbangan,
-      }, `${tahun}-12`);
-    } catch (err) { showToast(err.message, "error"); }
-  };
-
-  document.getElementById("btn-wa-arsip-tahun").onclick = async () => {
-    const tahun = document.getElementById("arsip-tahun").value || nowY;
-    const desa_id = document.getElementById("arsip-desa")?.value || "";
-    try {
-      const qs = new URLSearchParams({ tahun, ...(desa_id && desa_id !== "all" ? { desa_id } : {}) });
-      const res = await apiFetch(`/api/laporan/arsip?${qs}`);
-      await shareMultiSheetExcelWA(`Arsip_Tahunan_${tahun}`, res.wilayah, {
         Ringkasan_Tahunan: res.ringkasan,
         Ibu_Hamil_Kehamilan: res.ibu_hamil_kehamilan,
         Pemeriksaan_ANC: res.pemeriksaan_anc,

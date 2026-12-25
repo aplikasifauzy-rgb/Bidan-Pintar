@@ -11,6 +11,7 @@ import { renderRekapPosyanduView } from "./views/rekap_posyandu.js";
 import { renderWargaView } from "./views/warga.js";
 import { renderProfilAkunView } from "./views/profil_akun.js";
 import { renderExportSpmView } from "./views/export_spm.js";
+import { renderSiklusHidupView } from "./views/siklus_hidup.js";
 
 const appEl = document.getElementById("app");
 let currentUser = null;
@@ -26,6 +27,7 @@ function getMenuForRole(role) {
   if (role === "kader_posyandu") {
     return [
       { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
+      { id: "siklus_hidup", label: "Laporan Siklus Hidup", icon: "external-link" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "radar", label: "Radar", icon: "radar" },
@@ -216,6 +218,7 @@ function renderShell() {
   else if (currentRoute === "balita") renderBalitaView(contentEl, currentUser, routeParams);
   else if (currentRoute === "laporan") renderLaporanView(contentEl, currentUser);
   else if (currentRoute === "spm") renderExportSpmView(contentEl, currentUser);
+  else if (currentRoute === "siklus_hidup") renderSiklusHidupView(contentEl, currentUser);
   else if (currentRoute === "koordinator") renderKoordinatorView(contentEl);
   else if (currentRoute === "admin") renderSuperAdminView(contentEl);
   else if (currentRoute === "akun") renderProfilAkunView(contentEl, currentUser, (u) => { currentUser = u; saveLocalUser(u); renderShell(); });

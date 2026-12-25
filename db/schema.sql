@@ -318,3 +318,16 @@ CREATE TABLE IF NOT EXISTS master_imunisasi (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_master_imunisasi_desa ON master_imunisasi(desa_id, status_aktif, usia_bulan);
+CREATE TABLE IF NOT EXISTS app_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kategori TEXT NOT NULL DEFAULT 'siklus_hidup',
+    judul TEXT NOT NULL,
+    deskripsi TEXT,
+    url TEXT NOT NULL,
+    urutan INTEGER NOT NULL DEFAULT 1,
+    aktif INTEGER NOT NULL DEFAULT 1,
+    updated_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_app_links_kat ON app_links(kategori, aktif, urutan);

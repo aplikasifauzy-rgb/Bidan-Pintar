@@ -98,7 +98,14 @@ export async function onRequestPost({ request, data, env }) {
     : (body.posyandu_id ? Number(body.posyandu_id) : null);
   if (!desaId) return jsonResponse({ error: "Desa wajib dipilih." }, 400);
 
+  const isBalitaMode = body.tipe_daftar === "balita" || (body.nama_anak && body.tgl_lahir_anak);
   const nik = body.nik ? String(body.nik).replace(/\D/g, "") : null;
+  if (isBalitaMode && (!nik || nik.length !== 16)) {
+    return jsonResponse({ error: "NIK Ibu / Orang Tua (16 digit) wajib diisi saat mendaftarkan balita agar orang tua bisa login memantau balita." }, 400);
+  }
+  if (nik && nik.length !== 16) {
+    return jsonResponse({ error: "NIK Ibu harus terdiri dari 16 digit angka." }, 400);
+  }
   if (nik) {
     const dup = await env.DB.prepare("SELECT id FROM ibu WHERE nik = ? AND status_aktif = 1").bind(nik).first();
     if (dup) return jsonResponse({ error: "NIK sudah terdaftar di database." }, 409);
@@ -106,7 +113,6 @@ export async function onRequestPost({ request, data, env }) {
 
   const kode_qr = await generateNextKodeQR(env.DB);
   const tipe_kontak = ["pribadi", "keluarga", "kader"].includes(body.tipe_kontak) ? body.tipe_kontak : "pribadi";
-  const isBalitaMode = body.tipe_daftar === "balita" || (body.nama_anak && body.tgl_lahir_anak);
   const status_kia = (!isBalitaMode && body.hpht) ? "hamil" : (body.status_kia || "pasca_nifas");
 
   const resIbu = await env.DB.prepare(`

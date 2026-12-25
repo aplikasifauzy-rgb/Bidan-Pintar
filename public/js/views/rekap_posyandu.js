@@ -1,5 +1,4 @@
 import { apiFetch } from "../api.js";
-import { shareExcelBlob } from "../excel.js";
 import { closeModal, esc, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
 
 const NAMA_BULAN = [
@@ -606,7 +605,6 @@ export async function renderRekapPosyanduView(container, user) {
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
           <button id="btn-rp-excel-f4" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Download Excel (Rekap Bulanan)</button>
           <button id="btn-rp-pdf-f4" class="btn btn-primary btn-sm"><i data-lucide="printer"></i> Download / Cetak PDF (Rekap Bulanan)</button>
-          <button id="btn-rp-wa-share" class="btn btn-wa btn-sm"><i data-lucide="send"></i> Kirim Excel via WA</button>
         </div>
       ` : ""}
 
@@ -730,18 +728,6 @@ export async function renderRekapPosyanduView(container, user) {
   if (btnXls) btnXls.onclick = () => { if (currentPayload) exportRekapF4Excel(state.jenis, currentPayload); };
   const btnPdf = document.getElementById("btn-rp-pdf-f4");
   if (btnPdf) btnPdf.onclick = () => { if (currentPayload) exportRekapF4Pdf(state.jenis, currentPayload); };
-  const btnWa = document.getElementById("btn-rp-wa-share");
-  if (btnWa) btnWa.onclick = async () => {
-    if (!currentPayload || !window.XLSX) return;
-    const { desa, bulan, tahun, items } = currentPayload;
-    const namaBulan = NAMA_BULAN[bulan - 1] || String(bulan);
-    const safeDesa = String(desa?.nama_desa || "Desa").replace(/\s+/g, "_");
-    const wb = window.XLSX.utils.book_new();
-    const rows = items.map((it, idx) => ({ No: idx + 1, Posyandu: it.nama_posyandu, ...it.data }));
-    const ws = window.XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: "Belum ada data" }]);
-    window.XLSX.utils.book_append_sheet(wb, ws, `${namaBulan}_${tahun}`.slice(0, 31));
-    await shareExcelBlob(wb, `Rekap_Bulanan_${state.jenis}_${safeDesa}_${namaBulan}${tahun}.xlsx`, `Rekap Bulanan ${state.jenis.toUpperCase()} - Desa ${desa?.nama_desa || ""} (${namaBulan} ${tahun})`);
-  };
 
   loadData();
 }

@@ -48,6 +48,9 @@ export async function onRequestPost({ request, data, env }) {
   if (!username || !password || !nama_lengkap || !["super_admin", "bidan_koordinator", "bidan_desa", "kader_posyandu"].includes(role)) {
     return jsonResponse({ error: "Username, password, nama lengkap, dan peran valid wajib diisi." }, 400);
   }
+  if ((role === "bidan_desa" || role === "kader_posyandu") && !desaId) {
+    return jsonResponse({ error: "Desa wajib dipilih untuk akun Bidan Desa / Kader Posyandu." }, 400);
+  }
   if (role === "kader_posyandu" && !posyanduId) {
     return jsonResponse({ error: "Posyandu wajib dipilih untuk akun Kader Posyandu." }, 400);
   }

@@ -78,7 +78,18 @@ export async function onRequestPost({ request, data, env }) {
     return jsonResponse({ error: "Ibu, nama anak, dan tanggal lahir wajib diisi." }, 400);
   }
 
-  const ibu = await env.DB.prepare("SELECT id, desa_id, posyandu_id FROM ibu WHERE id = ?").bind(Number(body.ibu_id)).first();
+  const ibu = await env.DB.prepare("SELECT id, desa_id, posyandu_id, nik FROM ibu WHERE id = ?").bind(Number(body.ibu_id)).first();
+  if (ibu) {
+    const nikExisting = String(ibu.nik || "").replace(/\D/g, "");
+    const nikInput = body.nik_ibu ? String(body.nik_ibu).replace(/\D/g, "") : "";
+    if (nikExisting.length !== 16) {
+      if (nikInput.length === 16) {
+        await env.DB.prepare("UPDATE ibu SET nik = ?, updated_at = datetime('now') WHERE id = ?").bind(nikInput, ibu.id).run();
+      } else {
+        return jsonResponse({ error: "NIK Ibu / Orang Tua (16 digit) wajib dilengkapi terlebih dahulu agar orang tua bisa login memantau balita." }, 400);
+      }
+    }
+  }
   if (!ibu) return jsonResponse({ error: "Data ibu tidak ditemukan." }, 404);
   if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(ibu.desa_id) !== Number(data.session.desa_id)) {
     return jsonResponse({ error: "Akses ditolak." }, 403);

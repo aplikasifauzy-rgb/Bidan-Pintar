@@ -121,17 +121,28 @@ export async function openImunisasiAnakModal(anakId, user, onUpdated) {
 }
 
 export async function renderBalitaView(container, user, { initialPosyanduId = "" } = {}) {
+  const canFilterDesa = ["super_admin", "bidan_koordinator"].includes(user.role);
   let cachedList = [];
+  let desaList = [];
+  let allPosyanduList = [];
   let posyanduList = [];
   let q = "";
+  let filterDesaId = user.desa_id ? String(user.desa_id) : "";
   let filterPosId = initialPosyanduId ? String(initialPosyanduId) : "";
-  const cacheKey = `balita_desa_${user.desa_id || "all"}_pos_${user.posyandu_id || "all"}`;
+  const getCacheKey = () => `balita_desa_${filterDesaId || "all"}_pos_${user.posyandu_id || "all"}`;
   const canManageMaster = ["super_admin", "bidan_desa"].includes(user.role);
 
+  if (canFilterDesa) {
+    try {
+      const dRes = await apiFetch("/api/master/desa");
+      desaList = dRes.data || [];
+    } catch {}
+  }
   if (user.role !== "kader_posyandu") {
     try {
-      const pRes = await apiFetch(`/api/master/posyandu?desa_id=${user.desa_id || ""}`);
-      posyanduList = pRes.data || [];
+      const pRes = await apiFetch(`/api/master/posyandu?desa_id=${filterDesaId || ""}`);
+      allPosyanduList = pRes.data || [];
+      posyanduList = allPosyanduList;
     } catch {}
   }
 
@@ -155,12 +166,21 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
           <label>Cari Nama Anak / Ibu / Kode QR</label>
           <input id="balita-search" class="form-control" placeholder="Ketik nama anak, nama ibu, atau kode QR..." />
         </div>
-        ${posyanduList.length > 0 ? `
+        ${canFilterDesa && desaList.length > 0 ? `
+          <div class="form-group">
+            <label>Filter Desa</label>
+            <select id="balita-filter-desa" class="form-control">
+              <option value="">Semua Desa</option>
+              ${desaList.map((d) => `<option value="${d.id}" ${String(d.id) === filterDesaId ? "selected" : ""}>${esc(d.nama_desa)}</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
+        ${user.role !== "kader_posyandu" ? `
           <div class="form-group">
             <label>Filter Posyandu</label>
             <select id="balita-filter-pos" class="form-control">
               <option value="">Semua Posyandu</option>
-              ${posyanduList.map((p) => `<option value="${p.id}" ${String(p.id) === filterPosId ? "selected" : ""}>${esc(p.nama_posyandu)}</option>`).join("")}
+              ${posyanduList.map((p) => `<option value="${p.id}" ${String(p.id) === filterPosId ? "selected" : ""}>${esc(p.nama_posyandu)}${canFilterDesa && !filterDesaId && p.nama_desa ? ` (${esc(p.nama_desa)})` : ""}</option>`).join("")}
             </select>
           </div>
         ` : ""}
@@ -172,6 +192,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
 
   const renderList = () => {
     const filtered = cachedList.filter((b) => {
+      if (filterDesaId && String(b.desa_id || "") !== filterDesaId) return false;
       if (filterPosId && String(b.posyandu_id || "") !== filterPosId) return false;
       if (!q) return true;
       const hay = `${b.nama_anak} ${b.nama_ibu} ${b.kode_qr} ${b.dusun || ""} ${b.nama_posyandu || ""}`.toLowerCase();
@@ -268,7 +289,8 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
 
   const fetchAndCache = async (forceOnline = false) => {
     const statusEl = document.getElementById("balita-cache-status");
-    const cached = loadPosyanduCache(cacheKey);
+    const ck = getCacheKey();
+    const cached = loadPosyanduCache(ck);
     if (cached && !forceOnline) {
       cachedList = cached.data || [];
       statusEl.textContent = `Cache lokal aktif (${cachedList.length} anak).`;
@@ -276,9 +298,10 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
     }
     if (navigator.onLine) {
       try {
-        const res = await apiFetch("/api/balita?cache_mode=1");
+        const qs = new URLSearchParams({ cache_mode: "1", ...(filterDesaId ? { desa_id: filterDesaId } : {}) });
+        const res = await apiFetch(`/api/balita?${qs}`);
         cachedList = res.data || [];
-        savePosyanduCache(cacheKey, cachedList);
+        savePosyanduCache(ck, cachedList);
         statusEl.textContent = `Tersinkronisasi (${cachedList.length} anak tersimpan di database).`;
         renderList();
       } catch (err) {
@@ -290,6 +313,21 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   document.getElementById("balita-search").addEventListener("input", debounce((e) => { q = e.target.value.trim(); renderList(); }, 250));
   const posSel = document.getElementById("balita-filter-pos");
   if (posSel) posSel.onchange = (e) => { filterPosId = e.target.value; renderList(); };
+  const desaSel = document.getElementById("balita-filter-desa");
+  if (desaSel) {
+    desaSel.onchange = (e) => {
+      filterDesaId = e.target.value;
+      filterPosId = "";
+      posyanduList = filterDesaId
+        ? allPosyanduList.filter((p) => String(p.desa_id) === filterDesaId)
+        : allPosyanduList;
+      if (posSel) {
+        posSel.innerHTML = `<option value="">Semua Posyandu</option>` +
+          posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)}${!filterDesaId && p.nama_desa ? ` (${esc(p.nama_desa)})` : ""}</option>`).join("");
+      }
+      fetchAndCache(true);
+    };
+  }
   const btnMaster = document.getElementById("btn-master-imun");
   if (btnMaster) btnMaster.onclick = () => openMasterImunisasiModal(user, () => fetchAndCache(true));
   document.getElementById("btn-balita-daftar").onclick = () => openDaftarKilatModal(user, () => fetchAndCache(true), "balita");

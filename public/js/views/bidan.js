@@ -458,17 +458,24 @@ export async function renderRadarView(container, user) {
 // B. MENU KOHORT IBU HAMIL (FILTER KE BAWAH DI HP + KATEGORI K1-K6 + RESTI)
 // ============================================================================
 export async function renderIbuHamilView(container, user, { initialPosyanduId = "" } = {}) {
+  const canFilterDesa = ["super_admin", "bidan_koordinator"].includes(user.role);
   let state = {
     page: 1,
     q: "",
     status_verifikasi: "",
     resti: "",
     kategori_k: "",
+    desa_id: user.desa_id ? String(user.desa_id) : "",
     posyandu_id: initialPosyanduId ? String(initialPosyanduId) : "",
   };
+  let desaList = [];
   let posList = [];
   try {
-    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${user.desa_id || ""}`);
+    if (canFilterDesa) {
+      const dRes = await apiFetch("/api/master/desa");
+      desaList = dRes.data || [];
+    }
+    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${state.desa_id || ""}`);
     posList = pRes.data || [];
   } catch {}
   let lastRows = [];
@@ -494,6 +501,15 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
           <label for="ibu-search">Cari Nama / NIK / Kode QR / Dusun</label>
           <input id="ibu-search" class="form-control" placeholder="Ketik nama ibu, NIK, atau kode QR..." />
         </div>
+        ${canFilterDesa && desaList.length > 0 ? `
+          <div class="form-group">
+            <label for="ibu-filter-desa">Filter Desa</label>
+            <select id="ibu-filter-desa" class="form-control">
+              <option value="">Semua Desa</option>
+              ${desaList.map((d) => `<option value="${d.id}" ${String(d.id) === state.desa_id ? "selected" : ""}>${esc(d.nama_desa)}</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
         ${user.role !== "kader_posyandu" ? `
           <div class="form-group">
             <label for="ibu-filter-pos">Filter Posyandu</label>
@@ -546,6 +562,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       ...(state.status_verifikasi ? { status_verifikasi: state.status_verifikasi } : {}),
       ...(state.resti ? { resti: state.resti } : {}),
       ...(state.kategori_k ? { kategori_k: state.kategori_k } : {}),
+      ...(state.desa_id ? { desa_id: state.desa_id } : {}),
       ...(state.posyandu_id ? { posyandu_id: state.posyandu_id } : {}),
     });
     const listBox = document.getElementById("ibu-list-container");
@@ -650,6 +667,23 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
   }, 500));
   const posSel = document.getElementById("ibu-filter-pos");
   if (posSel) posSel.onchange = (e) => { state.posyandu_id = e.target.value; state.page = 1; loadList(); };
+  const desaSel = document.getElementById("ibu-filter-desa");
+  if (desaSel) {
+    desaSel.onchange = async (e) => {
+      state.desa_id = e.target.value;
+      state.posyandu_id = "";
+      state.page = 1;
+      if (posSel) {
+        try {
+          const pRes = await apiFetch(`/api/master/posyandu?desa_id=${state.desa_id || ""}`);
+          posList = pRes.data || [];
+          posSel.innerHTML = `<option value="">Semua Posyandu</option>` +
+            posList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)}${!state.desa_id && p.nama_desa ? " (" + esc(p.nama_desa) + ")" : ""}</option>`).join("");
+        } catch {}
+      }
+      loadList();
+    };
+  }
   document.getElementById("ibu-filter-k").onchange = (e) => { state.kategori_k = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-verif").onchange = (e) => { state.status_verifikasi = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-resti").onchange = (e) => { state.resti = e.target.value; state.page = 1; loadList(); };
@@ -923,8 +957,9 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
         <input name="no_wa" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
       </div>
       <div class="form-group">
-        <label>NIK Ibu (opsional, bisa menyusul)</label>
-        <input name="nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="16 digit" />
+        <label id="kilat-nik-label">${initialMode === "balita" ? "NIK Ibu / Orang Tua (16 Digit, Wajib untuk Login) *" : "NIK Ibu (opsional, bisa menyusul)"}</label>
+        <input name="nik" id="kilat-nik" class="form-control" inputmode="numeric" maxlength="16" ${initialMode === "balita" ? 'required minlength="16" placeholder="Wajib 16 digit NIK Ibu/Orang Tua"' : 'placeholder="16 digit"'} />
+        <small id="kilat-nik-hint" class="${initialMode === "balita" ? "" : "hidden"}" style="color:var(--navy);">NIK Ibu &amp; Tanggal Lahir Ibu digunakan orang tua untuk login memantau balita.</small>
       </div>
       <div style="grid-column:1 / -1;">
         <button type="submit" class="btn btn-primary btn-block">Simpan &amp; Buat Kode QR</button>
@@ -940,6 +975,21 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
     document.querySelectorAll(".kilat-balita-only").forEach((el) => el.classList.toggle("hidden", m !== "balita"));
     document.getElementById("kilat-nama-anak").required = (m === "balita");
     document.getElementById("kilat-tgl-anak").required = (m === "balita");
+    const nikEl = document.getElementById("kilat-nik");
+    const nikLbl = document.getElementById("kilat-nik-label");
+    const nikHint = document.getElementById("kilat-nik-hint");
+    if (nikEl) {
+      nikEl.required = (m === "balita");
+      if (m === "balita") {
+        nikEl.setAttribute("minlength", "16");
+        nikEl.placeholder = "Wajib 16 digit NIK Ibu/Orang Tua";
+      } else {
+        nikEl.removeAttribute("minlength");
+        nikEl.placeholder = "16 digit";
+      }
+    }
+    if (nikLbl) nikLbl.textContent = m === "balita" ? "NIK Ibu / Orang Tua (16 Digit, Wajib untuk Login) *" : "NIK Ibu (opsional, bisa menyusul)";
+    if (nikHint) nikHint.classList.toggle("hidden", m !== "balita");
   };
   document.getElementById("kilat-mode-hamil").onclick = () => setKilatMode("hamil");
   document.getElementById("kilat-mode-balita").onclick = () => setKilatMode("balita");

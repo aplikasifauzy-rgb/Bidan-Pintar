@@ -96,7 +96,8 @@ function downloadAnc12TExcel(desaName, bulan, tahun, ancRows) {
 export async function renderExportSpmView(container, user) {
   const now = todayISO();
   let state = {
-    tab: "triwulan",
+    tab: "spm",
+    spm_mode: "bulanan",
     tahun: Number(now.slice(0, 4)),
     bulan: Number(now.slice(5, 7)),
     triwulan: Math.ceil(Number(now.slice(5, 7)) / 3),
@@ -115,30 +116,37 @@ export async function renderExportSpmView(container, user) {
     <div class="toolbar">
       <div>
         <h2 style="margin:0; color:var(--navy);">Export SPM &amp; ANC (Siap Copas)</h2>
-        <small style="color:var(--text-muted);">Format siap tempel ke Google Sheets Triwulan SPM &amp; Excel ANC 12 T Bulanan</small>
+        <small style="color:var(--text-muted);">Format siap tempel ke Google Sheets SPM Bulanan (atau Triwulan) &amp; Excel ANC 12 T Bulanan</small>
       </div>
     </div>
 
     <div class="tabs">
-      <button id="spm-tab-tw" class="tab-btn active" type="button"><i data-lucide="layers"></i> Laporan Triwulan (SPM)</button>
+      <button id="spm-tab-spm" class="tab-btn active" type="button"><i data-lucide="layers"></i> Laporan SPM (Bulanan)</button>
       <button id="spm-tab-anc" class="tab-btn" type="button"><i data-lucide="stethoscope"></i> Laporan ANC Bulanan (12 T)</button>
     </div>
 
     <div class="card">
       <div class="form-grid cols-2" style="margin-bottom:12px;">
-        <div class="form-group" id="spm-tw-wrap">
+        <div class="form-group" id="spm-mode-wrap">
+          <label>Periode Laporan SPM</label>
+          <select id="spm-mode" class="form-control">
+            <option value="bulanan" selected>Bulanan (Utama)</option>
+            <option value="triwulan">Triwulan (Cadangan 3 Bulanan)</option>
+          </select>
+        </div>
+        <div class="form-group" id="spm-bln-wrap">
+          <label>Bulan</label>
+          <select id="spm-bulan" class="form-control">
+            ${NAMA_BULAN.map((nb, i) => `<option value="${i + 1}" ${i + 1 === state.bulan ? "selected" : ""}>${nb}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group hidden" id="spm-tw-wrap">
           <label>Triwulan</label>
           <select id="spm-triwulan" class="form-control">
             <option value="1" ${state.triwulan === 1 ? "selected" : ""}>Triwulan 1 (Jan–Mar)</option>
             <option value="2" ${state.triwulan === 2 ? "selected" : ""}>Triwulan 2 (Apr–Jun)</option>
             <option value="3" ${state.triwulan === 3 ? "selected" : ""}>Triwulan 3 (Jul–Sep)</option>
             <option value="4" ${state.triwulan === 4 ? "selected" : ""}>Triwulan 4 (Okt–Des)</option>
-          </select>
-        </div>
-        <div class="form-group hidden" id="spm-bln-wrap">
-          <label>Bulan</label>
-          <select id="spm-bulan" class="form-control">
-            ${NAMA_BULAN.map((nb, i) => `<option value="${i + 1}" ${i + 1 === state.bulan ? "selected" : ""}>${nb}</option>`).join("")}
           </select>
         </div>
         <div class="form-group">
@@ -160,12 +168,23 @@ export async function renderExportSpmView(container, user) {
   `;
   refreshIcons();
 
+  const syncFilterVisibility = () => {
+    const isSpm = state.tab === "spm";
+    const isTw = isSpm && state.spm_mode === "triwulan";
+    document.getElementById("spm-tab-spm").classList.toggle("active", isSpm);
+    document.getElementById("spm-tab-anc").classList.toggle("active", !isSpm);
+    document.getElementById("spm-mode-wrap").classList.toggle("hidden", !isSpm);
+    document.getElementById("spm-tw-wrap").classList.toggle("hidden", !isTw);
+    document.getElementById("spm-bln-wrap").classList.toggle("hidden", isTw);
+  };
+
   const loadData = async () => {
     const box = document.getElementById("spm-result-box");
     box.innerHTML = `<p style="color:var(--text-muted);">Memuat data...</p>`;
     try {
+      const activeMode = state.tab === "spm" ? state.spm_mode : "bulanan";
       const qs = new URLSearchParams({
-        mode: state.tab === "triwulan" ? "triwulan" : "bulanan",
+        mode: activeMode,
         tahun: String(state.tahun),
         bulan: String(state.bulan),
         triwulan: String(state.triwulan),
@@ -174,7 +193,7 @@ export async function renderExportSpmView(container, user) {
       const res = await apiFetch(`/api/laporan/spm?${qs}`);
       const desaName = res.desa?.nama_desa || "Desa";
 
-      if (state.tab === "triwulan") {
+      if (state.tab === "spm") {
         const sheets = [
           { key: "spm_bulin", title: "1. BNBA SPM BULIN (Ibu Bersalin)", rows: res.spm_bulin || [], fname: "SPM_BULIN" },
           { key: "spm_kn_lengkap", title: "2. BNBA SPM KN Lengkap", rows: res.spm_kn_lengkap || [], fname: "SPM_KN_Lengkap" },
@@ -182,10 +201,17 @@ export async function renderExportSpmView(container, user) {
           { key: "spm_balita", title: "4. BNBA SPM Pel. Kesehatan Balita", rows: res.spm_balita || [], fname: "SPM_Balita" },
           { key: "data_kematian", title: "5. DATA KEMATIAN", rows: res.data_kematian || [], fname: "Data_Kematian" },
         ];
+        const periodeLabel = activeMode === "bulanan"
+          ? `${NAMA_BULAN[state.bulan - 1]} ${state.tahun}`
+          : `Triwulan ${state.triwulan} ${state.tahun}`;
+        const filePeriod = activeMode === "bulanan"
+          ? `${state.tahun}-${String(state.bulan).padStart(2, "0")}`
+          : `TW${state.triwulan}_${state.tahun}`;
+
         box.innerHTML = `
           <div class="alert alert-gold">
             <i data-lucide="info"></i>
-            <div>Klik <strong>Salin Tabel</strong> lalu <strong>Paste (Ctrl+V)</strong> langsung ke Google Sheets Triwulan, atau <strong>Download .xlsx</strong> (kolom NIK &amp; No. KK sudah otomatis diformat Teks).</div>
+            <div>Menampilkan laporan SPM <strong>${esc(periodeLabel)}</strong>. Klik <strong>Salin Tabel</strong> lalu <strong>Paste (Ctrl+V)</strong> langsung ke Google Sheets, atau <strong>Download .xlsx</strong> (kolom NIK &amp; No. KK otomatis diformat Teks).</div>
           </div>
           <div class="mobile-card-list">
             ${sheets.map((s) => `
@@ -206,7 +232,7 @@ export async function renderExportSpmView(container, user) {
           b.onclick = () => copyTableAsTSV(res[b.dataset.key] || [], b.dataset.title);
         });
         box.querySelectorAll(".btn-dl-spm").forEach((b) => {
-          b.onclick = () => exportSingleSheetExcel(b.dataset.fname, desaName, res[b.dataset.key] || [], `TW${state.triwulan}_${state.tahun}`);
+          b.onclick = () => exportSingleSheetExcel(b.dataset.fname, desaName, res[b.dataset.key] || [], filePeriod);
         });
       } else {
         const ancRows = res.anc_12t || [];
@@ -227,21 +253,15 @@ export async function renderExportSpmView(container, user) {
     }
   };
 
-  const switchTab = (t) => {
-    state.tab = t;
-    document.getElementById("spm-tab-tw").classList.toggle("active", t === "triwulan");
-    document.getElementById("spm-tab-anc").classList.toggle("active", t === "bulanan");
-    document.getElementById("spm-tw-wrap").classList.toggle("hidden", t !== "triwulan");
-    document.getElementById("spm-bln-wrap").classList.toggle("hidden", t !== "bulanan");
-    loadData();
-  };
-  document.getElementById("spm-tab-tw").onclick = () => switchTab("triwulan");
-  document.getElementById("spm-tab-anc").onclick = () => switchTab("bulanan");
+  document.getElementById("spm-tab-spm").onclick = () => { state.tab = "spm"; syncFilterVisibility(); loadData(); };
+  document.getElementById("spm-tab-anc").onclick = () => { state.tab = "anc"; syncFilterVisibility(); loadData(); };
+  document.getElementById("spm-mode").onchange = (e) => { state.spm_mode = e.target.value; syncFilterVisibility(); loadData(); };
   document.getElementById("spm-triwulan").onchange = (e) => { state.triwulan = Number(e.target.value); loadData(); };
   document.getElementById("spm-bulan").onchange = (e) => { state.bulan = Number(e.target.value); loadData(); };
   document.getElementById("spm-tahun").onchange = (e) => { state.tahun = Number(e.target.value); loadData(); };
   const desaSel = document.getElementById("spm-desa");
   if (desaSel) desaSel.onchange = (e) => { state.desa_id = e.target.value; loadData(); };
 
+  syncFilterVisibility();
   loadData();
 }

@@ -8,9 +8,18 @@ export async function onRequestGet({ request, data, env }) {
 
   const url = new URL(request.url);
   const desaId = resolveTenantDesaId(data.session, url.searchParams.get("desa_id"));
+  const bulan = url.searchParams.get("bulan") || "";
+  const tahun = url.searchParams.get("tahun") || "";
   const where = [];
   const params = [];
   if (desaId) { where.push("p.desa_id = ?"); params.push(desaId); }
+  if (tahun && bulan && bulan !== "all") {
+    where.push("substr(p.tgl_persalinan, 1, 7) = ?");
+    params.push(`${tahun}-${String(bulan).padStart(2, "0")}`);
+  } else if (tahun && tahun !== "all") {
+    where.push("substr(p.tgl_persalinan, 1, 4) = ?");
+    params.push(String(tahun));
+  }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const res = await env.DB.prepare(`
@@ -22,7 +31,7 @@ export async function onRequestGet({ request, data, env }) {
     JOIN desa d ON d.id = p.desa_id
     ${whereSql}
     ORDER BY p.tgl_persalinan DESC
-    LIMIT 100
+    LIMIT 200
   `).bind(...params).all();
 
   return jsonResponse({ data: res.results || [] });

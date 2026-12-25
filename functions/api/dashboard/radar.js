@@ -66,8 +66,10 @@ export async function onRequestGet({ request, data, env }) {
   if (statusFilter === "resti") filteredBumil = filteredBumil.filter((b) => b.is_resti_efektif === 1);
   else if (statusFilter === "menunggu") filteredBumil = filteredBumil.filter((b) => b.status_verifikasi === "menunggu");
 
+  const currentYM = today.slice(0, 7);
   const kpiVerif = await env.DB.prepare(`SELECT COUNT(*) AS c FROM ibu i WHERE i.status_aktif = 1 AND i.status_verifikasi = 'menunggu' ${scopeSql}`).bind(...scopeParams).first();
   const kpiBalita = await env.DB.prepare(`SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a WHERE a.status_aktif = 1 ${balitaScopeSql}`).bind(...balitaParams).first();
+  const kpiLahir = await env.DB.prepare(`SELECT COUNT(*) AS c FROM anak a WHERE a.status_aktif = 1 AND substr(a.tgl_lahir, 1, 7) = ? ${balitaScopeSql}`).bind(currentYM, ...balitaParams).first();
 
   const keluhanRows = await env.DB.prepare(`
     SELECT kw.*, i.nama_lengkap, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa, p.nama_kader_pj, p.no_wa_kader
@@ -126,6 +128,7 @@ export async function onRequestGet({ request, data, env }) {
     kpi: {
       ibu_hamil_aktif: allBumil.length, ibu_resti: restiCount, ibu_risti: restiCount,
       menunggu_verifikasi: Number(kpiVerif?.c || 0), balita_aktif: Number(kpiBalita?.c || 0), balita_meninggal: Number(kpiBalita?.meninggal || 0),
+      lahir_bulan_ini: Number(kpiLahir?.c || 0), bulan_ini: currentYM,
     },
     charts: { kategori_k: chart_k, kondisi: { aman: amanCount, resti: restiCount }, k1_k5: { k1_total: k1Total, k1_lengkap: k1Lengkap, k5_total: k5Total, k5_lengkap: k5Lengkap } },
     filtered_bumil: filteredBumil.slice(0, 50),

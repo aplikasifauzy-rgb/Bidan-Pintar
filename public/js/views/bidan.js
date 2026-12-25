@@ -156,6 +156,10 @@ export async function renderRadarView(container, user) {
             <div class="icon-badge green"><i data-lucide="baby"></i></div>
             <div><div class="kpi-value">${kpi.balita_aktif}</div><div class="kpi-label">Bayi &amp; Balita</div></div>
           </div>
+          <div class="kpi-card">
+            <div class="icon-badge gold"><i data-lucide="sparkles"></i></div>
+            <div><div class="kpi-value" style="color:var(--green);">${kpi.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir Bulan Ini</div></div>
+          </div>
         </div>
 
         <!-- DIAGRAM VISUAL MUDAH DIPAHAMI -->
@@ -796,26 +800,60 @@ export async function renderPersalinanNifasView(container, user) {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="clipboard-check"></i></span> Riwayat Persalinan (${persList.length})</h3>
+        <div class="card-header">
+          <h3 class="card-title"><span class="icon-badge navy"><i data-lucide="clipboard-check"></i></span> Riwayat Persalinan <span id="pers-count-badge" class="badge badge-green" style="margin-left:6px;">${persList.length} Ibu Bersalin</span></h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="pers-filter-bulan" class="form-control" style="min-height:38px; width:auto;">
+              <option value="all">Semua Bulan</option>
+              ${["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"].map((nb, i) => {
+                const mVal = String(i + 1).padStart(2, "0");
+                const isCur = mVal === todayISO().slice(5, 7);
+                return `<option value="${mVal}" ${isCur ? "selected" : ""}>${nb}</option>`;
+              }).join("")}
+            </select>
+            <input id="pers-filter-tahun" type="number" class="form-control" style="min-height:38px; width:96px;" value="${todayISO().slice(0, 4)}" />
+          </div>
+        </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Tanggal</th><th>Ibu</th><th>Cara &amp; Penolong</th><th>Keadaan Ibu</th><th>KF Selesai</th></tr></thead>
-            <tbody>
-              ${persList.map((p) => `
-                <tr>
-                  <td>${fmtDate(p.tgl_persalinan)}</td>
-                  <td><strong>${esc(p.nama_lengkap)}</strong> (${esc(p.kode_qr)})</td>
-                  <td>${esc(p.cara_persalinan)} • ${esc(p.penolong)}</td>
-                  <td>${esc(p.keadaan_ibu)}</td>
-                  <td><span class="badge badge-green">${p.kf_selesai}/4 KF</span></td>
-                </tr>
-              `).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada persalinan tercatat.</td></tr>`}
-            </tbody>
+            <tbody id="pers-riwayat-tbody"></tbody>
           </table>
         </div>
       </div>
     `;
     refreshIcons();
+
+    const renderPersalinanTable = async () => {
+      const bVal = document.getElementById("pers-filter-bulan")?.value || "all";
+      const tVal = document.getElementById("pers-filter-tahun")?.value || todayISO().slice(0, 4);
+      const tbody = document.getElementById("pers-riwayat-tbody");
+      const badge = document.getElementById("pers-count-badge");
+      if (!tbody) return;
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Memuat...</td></tr>`;
+      try {
+        const qs = new URLSearchParams();
+        if (bVal !== "all") { qs.set("bulan", bVal); qs.set("tahun", tVal); }
+        else if (tVal) { qs.set("tahun", tVal); }
+        const r = await apiFetch(`/api/persalinan?${qs}`);
+        const rows = r.data || [];
+        if (badge) badge.textContent = `${rows.length} Ibu Bersalin`;
+        tbody.innerHTML = rows.map((p) => `
+          <tr>
+            <td>${fmtDate(p.tgl_persalinan)}</td>
+            <td><strong>${esc(p.nama_lengkap)}</strong> (${esc(p.kode_qr)})</td>
+            <td>${esc(p.cara_persalinan)} • ${esc(p.penolong)}</td>
+            <td>${esc(p.keadaan_ibu)}</td>
+            <td><span class="badge badge-green">${p.kf_selesai}/4 KF</span></td>
+          </tr>
+        `).join("") || `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Belum ada persalinan tercatat pada periode ini.</td></tr>`;
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--red);">${esc(e.message)}</td></tr>`;
+      }
+    };
+    document.getElementById("pers-filter-bulan").onchange = renderPersalinanTable;
+    document.getElementById("pers-filter-tahun").onchange = renderPersalinanTable;
+    renderPersalinanTable();
 
     document.getElementById("btn-nifas-excel").onclick = () => {
       exportSingleSheetExcel("Rekap_Persalinan_Nifas", user.nama_desa || "Desa", nifasList, todayISO().slice(0, 7));

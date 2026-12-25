@@ -2,81 +2,113 @@ import { apiFetch } from "../api.js";
 import { exportMultiSheetExcel } from "../excel.js";
 import { closeModal, esc, fmtDate, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
 
+const NAMA_BULAN_KOORD = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
 export async function renderKoordinatorView(container) {
-  container.innerHTML = `<div class="card">Memuat Rekap Wilayah Desa...</div>`;
-  try {
-    const data = await apiFetch("/api/dashboard/koordinator");
-    const desa = data.rekap_desa || [];
-    const risti = data.daftar_risti || [];
+  const now = todayISO();
+  let state = {
+    bulan: Number(now.slice(5, 7)),
+    tahun: Number(now.slice(0, 4)),
+  };
 
-    const totHamil = desa.reduce((s, d) => s + Number(d.ibu_hamil_aktif || 0), 0);
-    const totResti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
-    const totBalita = desa.reduce((s, d) => s + Number(d.balita_aktif || 0), 0);
-    const aktifCount = desa.filter((d) => d.aktif).length;
+  container.innerHTML = `
+    <div class="toolbar">
+      <div>
+        <h2 style="margin:0; color:var(--navy);">Rekap Wilayah Desa</h2>
+        <small style="color:var(--text-muted);">Pemantauan KIA &amp; kelahiran bulanan lintas desa</small>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="koord-bulan" class="form-control" style="min-height:40px; width:auto;">
+          ${NAMA_BULAN_KOORD.map((nb, i) => `<option value="${i + 1}" ${i + 1 === state.bulan ? "selected" : ""}>${nb}</option>`).join("")}
+        </select>
+        <input id="koord-tahun" type="number" class="form-control" style="min-height:40px; width:96px;" value="${state.tahun}" />
+      </div>
+    </div>
+    <div id="koord-content"><div class="card">Memuat Rekap Wilayah Desa...</div></div>
+  `;
+  refreshIcons();
 
-    container.innerHTML = `
-      <div class="toolbar">
-        <div>
-          <h2 style="margin:0; color:var(--navy);">Rekap Wilayah Desa</h2>
-          <small style="color:var(--text-muted);">Pemantauan KIA lintas desa</small>
+  const loadKoord = async () => {
+    const box = document.getElementById("koord-content");
+    box.innerHTML = `<div class="card">Memuat data ${NAMA_BULAN_KOORD[state.bulan - 1]} ${state.tahun}...</div>`;
+    try {
+      const data = await apiFetch(`/api/dashboard/koordinator?bulan=${state.bulan}&tahun=${state.tahun}`);
+      const desa = data.rekap_desa || [];
+      const risti = data.daftar_risti || [];
+
+      const totHamil = desa.reduce((s, d) => s + Number(d.ibu_hamil_aktif || 0), 0);
+      const totResti = desa.reduce((s, d) => s + Number(d.ibu_risti || 0), 0);
+      const totLahir = desa.reduce((s, d) => s + Number(d.lahir_bulan_ini || 0), 0);
+      const totBalita = desa.reduce((s, d) => s + Number(d.balita_aktif || 0), 0);
+      const aktifCount = desa.filter((d) => d.aktif).length;
+      const blnLabel = `${NAMA_BULAN_KOORD[state.bulan - 1]} ${state.tahun}`;
+
+      box.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${aktifCount}/${desa.length}</div><div class="kpi-label">Desa Aktif</div></div></div>
+          <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="users"></i></div><div><div class="kpi-value">${totHamil}</div><div class="kpi-label">Ibu Hamil Aktif</div></div></div>
+          <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totResti}</div><div class="kpi-label">Ibu Risiko Tinggi</div></div></div>
+          <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="sparkles"></i></div><div><div class="kpi-value" style="color:var(--green);">${totLahir}</div><div class="kpi-label">Lahir (${esc(blnLabel)})</div></div></div>
+          <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Total Bayi/Balita</div></div></div>
         </div>
-      </div>
 
-      <div class="kpi-grid">
-        <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="map"></i></div><div><div class="kpi-value">${aktifCount}/${desa.length}</div><div class="kpi-label">Desa Aktif</div></div></div>
-        <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="users"></i></div><div><div class="kpi-value">${totHamil}</div><div class="kpi-label">Ibu Hamil Aktif</div></div></div>
-        <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${totResti}</div><div class="kpi-label">Ibu Risiko Tinggi</div></div></div>
-        <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${totBalita}</div><div class="kpi-label">Total Bayi/Balita</div></div></div>
-      </div>
-
-      <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="building-2"></i></span> Rekap Data Per Desa (${desa.length} Desa)</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Resti</th><th>Persalinan</th><th>Balita</th><th>Arsip Kematian</th></tr>
-            </thead>
-            <tbody>
-              ${desa.map((d) => `
-                <tr>
-                  <td><strong>${esc(d.nama_desa)}</strong></td>
-                  <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "Aktif" : "Non-Aktif"}</span></td>
-                  <td>${esc(d.nama_bidan_pj || "-")}</td>
-                  <td>${d.ibu_hamil_aktif}</td>
-                  <td>${d.ibu_risti > 0 ? `<span class="badge badge-red">${d.ibu_risti}</span>` : "0"}</td>
-                  <td>${d.total_persalinan}</td>
-                  <td>${d.balita_aktif}</td>
-                  <td>${(Number(d.ibu_meninggal || 0) + Number(d.balita_meninggal || 0)) > 0 ? `<span class="badge badge-red">Ibu: ${d.ibu_meninggal || 0} / Anak: ${d.balita_meninggal || 0}</span>` : `<span class="badge badge-green">0</span>`}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:12px;"><span class="icon-badge navy"><i data-lucide="building-2"></i></span> Rekap Data Per Desa (${desa.length} Desa) — ${esc(blnLabel)}</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Desa</th><th>Status</th><th>Bidan PJ</th><th>Bumil Aktif</th><th>Resti</th><th>Lahir Bln Ini</th><th>Total Persalinan</th><th>Balita</th><th>Arsip Kematian</th></tr>
+              </thead>
+              <tbody>
+                ${desa.map((d) => `
+                  <tr>
+                    <td><strong>${esc(d.nama_desa)}</strong></td>
+                    <td><span class="badge ${d.aktif ? "badge-green" : "badge-gold"}">${d.aktif ? "Aktif" : "Non-Aktif"}</span></td>
+                    <td>${esc(d.nama_bidan_pj || "-")}</td>
+                    <td>${d.ibu_hamil_aktif}</td>
+                    <td>${d.ibu_risti > 0 ? `<span class="badge badge-red">${d.ibu_risti}</span>` : "0"}</td>
+                    <td><span class="badge ${Number(d.lahir_bulan_ini || 0) > 0 ? "badge-green" : "badge-navy"}">${d.lahir_bulan_ini || 0}</span></td>
+                    <td>${d.total_persalinan}</td>
+                    <td>${d.balita_aktif}</td>
+                    <td>${(Number(d.ibu_meninggal || 0) + Number(d.balita_meninggal || 0)) > 0 ? `<span class="badge badge-red">Ibu: ${d.ibu_meninggal || 0} / Anak: ${d.balita_meninggal || 0}</span>` : `<span class="badge badge-green">0</span>`}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      <div class="card">
-        <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Resti) (${risti.length})</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Desa</th><th>Ibu &amp; Kode QR</th><th>HPL</th><th>Faktor Risiko</th></tr></thead>
-            <tbody>
-              ${risti.map((r) => `
-                <tr>
-                  <td><strong>${esc(r.nama_desa)}</strong><br><small>${esc(r.dusun || "-")}</small></td>
-                  <td>${esc(r.nama_lengkap)} (${esc(r.kode_qr)})</td>
-                  <td>${fmtDate(r.hpl)}</td>
-                  <td style="color:var(--red); font-weight:600;">${esc(r.faktor_risti || "HPL <= 14 hari")}</td>
-                </tr>
-              `).join("") || `<tr><td colspan="4" style="text-align:center;">Tidak ada ibu Resti saat ini.</td></tr>`}
-            </tbody>
-          </table>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:12px; color:var(--red);"><span class="icon-badge red"><i data-lucide="siren"></i></span> Peta Ibu Risiko Tinggi (Resti) (${risti.length})</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Desa</th><th>Ibu &amp; Kode QR</th><th>HPL</th><th>Faktor Risiko</th></tr></thead>
+              <tbody>
+                ${risti.map((r) => `
+                  <tr>
+                    <td><strong>${esc(r.nama_desa)}</strong><br><small>${esc(r.dusun || "-")}</small></td>
+                    <td>${esc(r.nama_lengkap)} (${esc(r.kode_qr)})</td>
+                    <td>${fmtDate(r.hpl)}</td>
+                    <td style="color:var(--red); font-weight:600;">${esc(r.faktor_risti || "HPL <= 14 hari")}</td>
+                  </tr>
+                `).join("") || `<tr><td colspan="4" style="text-align:center;">Tidak ada ibu Resti saat ini.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    `;
-    refreshIcons();
-  } catch (err) {
-    container.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
-  }
+      `;
+      refreshIcons();
+    } catch (err) {
+      box.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+    }
+  };
+
+  document.getElementById("koord-bulan").onchange = (e) => { state.bulan = Number(e.target.value); loadKoord(); };
+  document.getElementById("koord-tahun").onchange = (e) => { state.tahun = Number(e.target.value); loadKoord(); };
+  loadKoord();
 }
 
 const LINK_ROLE_OPTIONS = [

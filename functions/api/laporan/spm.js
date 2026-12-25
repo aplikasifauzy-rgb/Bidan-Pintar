@@ -18,7 +18,7 @@ export async function onRequestGet({ request, data, env }) {
   if (err) return err;
 
   const url = new URL(request.url);
-  const mode = url.searchParams.get("mode") || "triwulan";
+  const mode = url.searchParams.get("mode") || "bulanan";
   const tahun = parseInt(url.searchParams.get("tahun") || todayISO().slice(0, 4), 10);
   const bulan = parseInt(url.searchParams.get("bulan") || todayISO().slice(5, 7), 10);
   const triwulan = parseInt(url.searchParams.get("triwulan") || String(Math.ceil(bulan / 3)), 10);

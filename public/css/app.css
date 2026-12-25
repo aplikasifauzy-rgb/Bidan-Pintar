@@ -671,7 +671,7 @@ textarea.form-control { min-height: 84px; resize: vertical; }
   .bottom-nav { display: none; }
   .topbar-mobile-only { display: none; }
   .main-area { padding-bottom: 24px; }
-  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
   .form-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
   .modal-backdrop { align-items: center; padding: 20px; }
   .modal-card { border-radius: 18px; }

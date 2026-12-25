@@ -79,7 +79,19 @@ export async function renderKoordinatorView(container) {
   }
 }
 
-export async function renderSuperAdminView(container) {
+const LINK_ROLE_OPTIONS = [
+  { value: "kader_posyandu", label: "Kader Posyandu" },
+  { value: "bidan_desa", label: "Bidan Desa" },
+  { value: "bidan_koordinator", label: "Bidan Koordinator" },
+  { value: "warga", label: "Warga / Ibu" },
+  { value: "super_admin", label: "Super Admin" },
+];
+
+function linkRoleLabel(code) {
+  return LINK_ROLE_OPTIONS.find((r) => r.value === code)?.label || code;
+}
+
+export async function renderSuperAdminView(container, { onLinksUpdated } = {}) {
   container.innerHTML = `<div class="card">Memuat Pengaturan Master...</div>`;
   try {
     const [desaRes, posRes, userRes, dummyRes, linksRes] = await Promise.all([
@@ -87,7 +99,7 @@ export async function renderSuperAdminView(container) {
       apiFetch("/api/master/posyandu"),
       apiFetch("/api/master/users"),
       apiFetch("/api/master/dummy"),
-      apiFetch("/api/master/links?kategori=siklus_hidup").catch(() => ({ data: [] })),
+      apiFetch("/api/master/links?all=1").catch(() => ({ data: [] })),
     ]);
     const desaList = desaRes.data || [];
     const posList = posRes.data || [];
@@ -145,19 +157,22 @@ export async function renderSuperAdminView(container) {
       <div class="card" style="border-top:4px solid var(--gold);">
         <div class="card-header">
           <div>
-            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="external-link"></i></span> Link Laporan Siklus Hidup (Khusus Menu Kader)</h3>
-            <small style="color:var(--text-muted);">Link dibuka langsung di browser. Hanya tampil di akun Kader Posyandu.</small>
+            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="external-link"></i></span> Tab &amp; Link Form Dinamis (Buka di Browser)</h3>
+            <small style="color:var(--text-muted);">Setiap link otomatis menjadi tab menu baru sesuai nama yang diisi, tampil di akhir setelah Export SPM &amp; ANC (atau setelah Input Laporan pada Kader) khusus untuk user yang dipilih.</small>
           </div>
-          <button id="btn-add-link" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Tambah Link</button>
+          <button id="btn-add-link" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Tambah Tab Link</button>
         </div>
-        ${linksList.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Belum ada link Laporan Siklus Hidup. Klik <strong>+ Tambah Link</strong> untuk menambahkan.</p>` : `
+        ${linksList.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Belum ada tab link form. Klik <strong>+ Tambah Tab Link</strong> untuk menambahkan (mis. Laporan Siklus Hidup untuk Kader, atau form lain untuk Bidan).</p>` : `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Judul &amp; Keterangan</th><th>URL Form</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Nama Tab &amp; Keterangan</th><th>Target User</th><th>URL Form</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
-                ${linksList.map((lk) => `
+                ${linksList.map((lk) => {
+                  const rList = Array.isArray(lk.roles_list) ? lk.roles_list : String(lk.target_roles || "kader_posyandu").split(",").filter(Boolean);
+                  return `
                   <tr>
                     <td><strong>${esc(lk.judul)}</strong>${lk.deskripsi ? `<br><small style="color:var(--text-muted);">${esc(lk.deskripsi)}</small>` : ""}</td>
+                    <td><div style="display:flex; gap:4px; flex-wrap:wrap;">${rList.map((r) => `<span class="badge badge-navy">${esc(linkRoleLabel(r))}</span>`).join("")}</div></td>
                     <td><a href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all; font-size:0.84rem;">${esc(lk.url)}</a></td>
                     <td><span class="badge ${lk.aktif ? "badge-green" : "badge-gold"}">${lk.aktif ? "AKTIF" : "NON-AKTIF"}</span></td>
                     <td>
@@ -168,7 +183,8 @@ export async function renderSuperAdminView(container) {
                       </div>
                     </td>
                   </tr>
-                `).join("")}
+                `;
+                }).join("")}
               </tbody>
             </table>
           </div>
@@ -273,7 +289,8 @@ export async function renderSuperAdminView(container) {
     `;
     refreshIcons();
 
-    const reload = () => renderSuperAdminView(container);
+    const reload = () => renderSuperAdminView(container, { onLinksUpdated });
+    const reloadWithLinks = () => { if (onLinksUpdated) onLinksUpdated(); else reload(); };
 
     document.getElementById("btn-sa-arsip").onclick = async () => {
       const desa_id = document.getElementById("sa-arsip-desa").value;
@@ -406,11 +423,11 @@ export async function renderSuperAdminView(container) {
       };
     });
 
-    document.getElementById("btn-add-link").onclick = () => openLinkModal(null, reload);
+    document.getElementById("btn-add-link").onclick = () => openLinkModal(null, reloadWithLinks);
     container.querySelectorAll(".btn-edit-link").forEach((b) => {
       b.onclick = () => {
         const lk = linksList.find((x) => Number(x.id) === Number(b.dataset.id));
-        if (lk) openLinkModal(lk, reload);
+        if (lk) openLinkModal(lk, reloadWithLinks);
       };
     });
     container.querySelectorAll(".btn-toggle-link").forEach((b) => {
@@ -418,17 +435,17 @@ export async function renderSuperAdminView(container) {
         try {
           const res = await apiFetch("/api/master/links", { method: "PUT", body: { id: Number(b.dataset.id), aktif: Number(b.dataset.next) } });
           showToast(res.message, "success");
-          reload();
+          reloadWithLinks();
         } catch (err) { showToast(err.message, "error"); }
       };
     });
     container.querySelectorAll(".btn-del-link").forEach((b) => {
       b.onclick = async () => {
-        if (!confirm(`Hapus link "${b.dataset.judul}"?`)) return;
+        if (!confirm(`Hapus tab link "${b.dataset.judul}"?`)) return;
         try {
           const res = await apiFetch(`/api/master/links?id=${b.dataset.id}`, { method: "DELETE" });
           showToast(res.message, "success");
-          reload();
+          reloadWithLinks();
         } catch (err) { showToast(err.message, "error"); }
       };
     });
@@ -632,19 +649,47 @@ function openAdminPosyanduModal(existing, desaList, preselectedDesaId, onSaved) 
 
 function openLinkModal(existing, onSaved) {
   const isEdit = Boolean(existing);
-  openModal(isEdit ? `Edit Link — ${existing.judul}` : "Tambah Link Laporan Siklus Hidup", `
-    <div class="alert alert-gold">Link ini akan muncul pada menu <strong>Laporan Siklus Hidup</strong> (hanya untuk akun Kader) dan langsung dibuka di browser.</div>
+  const selectedRoles = isEdit
+    ? (Array.isArray(existing.roles_list) ? existing.roles_list : String(existing.target_roles || "kader_posyandu").split(",").filter(Boolean))
+    : ["kader_posyandu"];
+
+  openModal(isEdit ? `Edit Tab Link — ${existing.judul}` : "Tambah Tab & Link Form Baru", `
+    <div class="alert alert-gold">Link ini akan tampil sebagai <strong>tab menu baru</strong> sesuai nama yang Anda isi (di akhir setelah Export SPM &amp; ANC / Input Laporan) dan langsung dibuka di browser.</div>
     <form id="form-sa-link" class="form-grid">
-      <div class="form-group"><label>Judul Form *</label><input name="judul" class="form-control" required value="${esc(existing?.judul || "")}" placeholder="Contoh: Laporan Siklus Hidup Bulanan" /></div>
+      <div class="form-group"><label>Nama Tab / Judul Form *</label><input name="judul" class="form-control" required value="${esc(existing?.judul || "")}" placeholder="Contoh: Laporan Siklus Hidup / Form Rujukan" /></div>
       <div class="form-group"><label>URL Google Form / Tautan *</label><input name="url" type="url" class="form-control" required value="${esc(existing?.url || "")}" placeholder="https://forms.gle/... atau https://docs.google.com/forms/..." /></div>
-      <div class="form-group"><label>Keterangan Singkat (opsional)</label><input name="deskripsi" class="form-control" value="${esc(existing?.deskripsi || "")}" placeholder="Contoh: Diisi setiap akhir bulan oleh kader posyandu" /></div>
+      <div class="form-group">
+        <label>Tampilkan untuk User / Peran * (pilih minimal 1)</label>
+        <div style="display:flex; flex-direction:column; gap:6px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:10px;">
+          ${LINK_ROLE_OPTIONS.map((opt) => `
+            <label style="display:flex; align-items:center; gap:8px; font-weight:600; color:var(--navy); cursor:pointer;">
+              <input type="checkbox" name="target_roles" value="${opt.value}" ${selectedRoles.includes(opt.value) ? "checked" : ""} style="width:18px; height:18px; accent-color:var(--navy);" />
+              <span>${esc(opt.label)}</span>
+            </label>
+          `).join("")}
+        </div>
+      </div>
+      <div class="form-group"><label>Keterangan Singkat (opsional)</label><input name="deskripsi" class="form-control" value="${esc(existing?.deskripsi || "")}" placeholder="Contoh: Diisi setiap akhir bulan melalui browser" /></div>
       <div class="form-group"><label>Urutan Tampil</label><input name="urutan" type="number" min="1" class="form-control" value="${Number(existing?.urutan || 1)}" /></div>
-      <button type="submit" class="btn btn-primary btn-block">${isEdit ? "Simpan Perubahan Link" : "Simpan Link"}</button>
+      <button type="submit" class="btn btn-primary btn-block">${isEdit ? "Simpan Perubahan Tab Link" : "Simpan Tab Link"}</button>
     </form>
   `);
   document.getElementById("form-sa-link").onsubmit = async (e) => {
     e.preventDefault();
-    const body = { kategori: "siklus_hidup", ...Object.fromEntries(new FormData(e.target).entries()) };
+    const fd = new FormData(e.target);
+    const chosenRoles = fd.getAll("target_roles");
+    if (chosenRoles.length === 0) {
+      showToast("Pilih minimal 1 target user/peran.", "error");
+      return;
+    }
+    const body = {
+      kategori: "custom",
+      judul: fd.get("judul"),
+      url: fd.get("url"),
+      deskripsi: fd.get("deskripsi"),
+      urutan: fd.get("urutan"),
+      target_roles: chosenRoles,
+    };
     try {
       if (isEdit) {
         const res = await apiFetch("/api/master/links", { method: "PUT", body: { id: existing.id, ...body } });

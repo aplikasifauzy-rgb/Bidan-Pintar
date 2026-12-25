@@ -324,6 +324,7 @@ CREATE TABLE IF NOT EXISTS app_links (
     judul TEXT NOT NULL,
     deskripsi TEXT,
     url TEXT NOT NULL,
+    target_roles TEXT NOT NULL DEFAULT 'kader_posyandu',
     urutan INTEGER NOT NULL DEFAULT 1,
     aktif INTEGER NOT NULL DEFAULT 1,
     updated_by INTEGER,

@@ -17,20 +17,61 @@ const appEl = document.getElementById("app");
 let currentUser = null;
 let currentRoute = "";
 let routeParams = {};
+let userDynamicLinks = [];
 let turnstileSiteKey = "1x00000000000000000000AA";
 let needsSuperadminSetup = false;
 
+const LINKS_CACHE_KEY = "bp_dynamic_links_v1_";
+
+async function loadDynamicLinksForUser(user) {
+  if (!user) {
+    userDynamicLinks = [];
+    return;
+  }
+  const cacheKey = LINKS_CACHE_KEY + user.role;
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) userDynamicLinks = JSON.parse(cached) || [];
+  } catch {
+    userDynamicLinks = [];
+  }
+  if (navigator.onLine) {
+    try {
+      const res = await apiFetch("/api/master/links");
+      userDynamicLinks = res.data || [];
+      try { localStorage.setItem(cacheKey, JSON.stringify(userDynamicLinks)); } catch {}
+    } catch {}
+  }
+}
+
+function buildDynamicLinkMenus() {
+  return (userDynamicLinks || []).map((lk) => ({
+    id: `link_${lk.id}`,
+    label: lk.judul,
+    icon: "external-link",
+    linkData: lk,
+  }));
+}
+
 function getMenuForRole(role) {
+  const dynMenus = buildDynamicLinkMenus();
+
   if (role === "warga") {
-    return [{ id: "warga", label: "Buku KIA", icon: "book-heart" }];
+    return [
+      { id: "warga", label: "Buku KIA", icon: "book-heart" },
+      ...dynMenus,
+    ];
   }
   if (role === "kader_posyandu") {
+    const kaderLinks = dynMenus.length > 0
+      ? dynMenus
+      : [{ id: "siklus_hidup", label: "Laporan Siklus Hidup", icon: "external-link" }];
     return [
-      { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
-      { id: "siklus_hidup", label: "Laporan Siklus Hidup", icon: "external-link" },
+      { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
-      { id: "radar", label: "Radar", icon: "radar" },
+      { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
+      ...kaderLinks,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
@@ -42,30 +83,35 @@ function getMenuForRole(role) {
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
-      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
       { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      ...dynMenus,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
   if (role === "bidan_koordinator") {
     return [
+      { id: "radar", label: "Radar", icon: "radar" },
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
-      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
       { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      ...dynMenus,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
   }
   return [
+    { id: "radar", label: "Radar", icon: "radar" },
     { id: "admin", label: "Master Admin", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
     { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
     { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
-    { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
     { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+    { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+    ...dynMenus,
   ];
 }
 
@@ -192,6 +238,7 @@ function renderShell() {
     try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
     saveLocalUser(null);
     currentUser = null;
+    userDynamicLinks = [];
     currentRoute = "";
     routeParams = {};
     showToast("Anda telah keluar dari akun.", "info");
@@ -219,8 +266,18 @@ function renderShell() {
   else if (currentRoute === "laporan") renderLaporanView(contentEl, currentUser);
   else if (currentRoute === "spm") renderExportSpmView(contentEl, currentUser);
   else if (currentRoute === "siklus_hidup") renderSiklusHidupView(contentEl, currentUser);
+  else if (currentRoute.startsWith("link_") && activeMenu.linkData) {
+    renderSiklusHidupView(contentEl, currentUser, activeMenu.linkData);
+  }
   else if (currentRoute === "koordinator") renderKoordinatorView(contentEl);
-  else if (currentRoute === "admin") renderSuperAdminView(contentEl);
+  else if (currentRoute === "admin") {
+    renderSuperAdminView(contentEl, {
+      onLinksUpdated: async () => {
+        await loadDynamicLinksForUser(currentUser);
+        renderShell();
+      },
+    });
+  }
   else if (currentRoute === "akun") renderProfilAkunView(contentEl, currentUser, (u) => { currentUser = u; saveLocalUser(u); renderShell(); });
 }
 
@@ -228,11 +285,12 @@ function showLogin() {
   renderLoginView(appEl, {
     turnstileSiteKey,
     needsSuperadminSetup,
-    onLoginSuccess: (user) => {
+    onLoginSuccess: async (user) => {
       needsSuperadminSetup = false;
       currentUser = user;
       currentRoute = "";
       routeParams = {};
+      await loadDynamicLinksForUser(user);
       renderShell();
     },
   });
@@ -264,6 +322,7 @@ async function bootstrap() {
         currentUser = me.user;
         saveLocalUser(me.user);
         syncOfflineQueue();
+        await loadDynamicLinksForUser(me.user);
         renderShell();
         return;
       }
@@ -272,6 +331,7 @@ async function bootstrap() {
     } catch {
       if (localUser) {
         currentUser = localUser;
+        await loadDynamicLinksForUser(localUser);
         renderShell();
       } else {
         showLogin();
@@ -279,6 +339,7 @@ async function bootstrap() {
     }
   } else if (localUser) {
     currentUser = localUser;
+    await loadDynamicLinksForUser(localUser);
     renderShell();
   } else {
     showLogin();

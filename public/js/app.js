@@ -21,7 +21,7 @@ let userDynamicLinks = [];
 let turnstileSiteKey = "1x00000000000000000000AA";
 let needsSuperadminSetup = false;
 
-const LINKS_CACHE_KEY = "bp_dynamic_links_v1_";
+const LINKS_CACHE_KEY = "sb_dynamic_links_v1_";
 
 async function loadDynamicLinksForUser(user) {
   if (!user) {
@@ -132,9 +132,9 @@ function renderShell() {
       <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
       <aside id="app-sidebar" class="sidebar" aria-label="Menu Navigasi">
         <div class="sidebar-brand">
-          <div class="brand-logo-box"><img src="/icons/logo.png" alt="Logo Bidan Pintar" /></div>
+          <div class="brand-logo-box"><img src="/icons/logo.png" alt="Logo Sahabat Bunda" /></div>
           <div style="flex:1; min-width:0;">
-            <h2>BIDAN PINTAR</h2>
+            <h2>SAHABAT BUNDA</h2>
             <small>${esc(subtitle)}</small>
           </div>
           <button id="btn-close-sidebar" class="sidebar-close-btn" type="button" aria-label="Tutup Menu">

@@ -1,8 +1,8 @@
 import { showToast } from "./utils.js";
 
-const SESSION_KEY = "bp_user_session_v1";
-const QUEUE_KEY = "bp_offline_queue_v1";
-const CACHE_PREFIX = "bp_posyandu_cache_";
+const SESSION_KEY = "sb_user_session_v1";
+const QUEUE_KEY = "sb_offline_queue_v1";
+const CACHE_PREFIX = "sb_posyandu_cache_";
 
 export function getSavedUser() {
   try {

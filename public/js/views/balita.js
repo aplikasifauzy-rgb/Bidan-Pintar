@@ -9,7 +9,7 @@ function buildImunisasiWaLink(anakInfo, imItem) {
   const namaIbu = anakInfo.nama_ibu || "Ibu";
   const namaAnak = anakInfo.nama_anak || "Bayi/Balita";
   const fungsiTxt = imItem.fungsi ? ` (Manfaat: ${imItem.fungsi})` : "";
-  const msg = `Assalamu'alaikum Ibu ${namaIbu}, mengingatkan jadwal imunisasi *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan) untuk ananda *${namaAnak}*${fungsiTxt}. Jadwal: ${fmtDate(imItem.tgl_jadwal)}. Mohon hadir ke Posyandu/Bidan membawa Buku KIA. Terima kasih — BIDAN PINTAR.`;
+  const msg = `Assalamu'alaikum Ibu ${namaIbu}, mengingatkan jadwal imunisasi *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan) untuk ananda *${namaAnak}*${fungsiTxt}. Jadwal: ${fmtDate(imItem.tgl_jadwal)}. Mohon hadir ke Posyandu/Bidan membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
   if (anakInfo.tipe_kontak === "kader") {
     return buildWaLink(anakInfo.no_wa_kader, `Assalamu'alaikum Ibu Kader ${anakInfo.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${namaIbu} (${anakInfo.kode_qr}) untuk imunisasi *${imItem.jenis_vaksin}* ananda *${namaAnak}* (${fmtDate(imItem.tgl_jadwal)}).`);
   }

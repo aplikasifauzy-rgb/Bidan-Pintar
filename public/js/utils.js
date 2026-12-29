@@ -60,13 +60,13 @@ export function buildReminderWaLink(item) {
   const tgl = fmtDate(item.tgl_jatuh_tempo || item.hpl);
   if (item.tipe_kontak === "kader") {
     const phone = item.no_wa_kader;
-    const msg = `Assalamu'alaikum Ibu Kader ${item.nama_kader_pj || ""}, mohon titip sampaikan pengingat kepada Ibu ${nama} (${item.kode_qr}, ${item.dusun || ""}) untuk jadwal ${jadwal} pada ${tgl}. Terima kasih - BIDAN PINTAR.`;
+    const msg = `Assalamu'alaikum Ibu Kader ${item.nama_kader_pj || ""}, mohon titip sampaikan pengingat kepada Ibu ${nama} (${item.kode_qr}, ${item.dusun || ""}) untuk jadwal ${jadwal} pada ${tgl}. Terima kasih - SAHABAT BUNDA.`;
     return buildWaLink(phone, msg);
   }
   const sapaan = item.tipe_kontak === "keluarga"
     ? `Assalamu'alaikum Bapak/Ibu ${item.nama_pemilik_wa || "Keluarga"} (pendamping Ibu ${nama})`
     : `Assalamu'alaikum Ibu ${nama}`;
-  const msg = `${sapaan}, mengingatkan jadwal ${jadwal} pada tanggal ${tgl}. Mohon membawa Buku KIA (Pink). Terima kasih - BIDAN PINTAR.`;
+  const msg = `${sapaan}, mengingatkan jadwal ${jadwal} pada tanggal ${tgl}. Mohon membawa Buku KIA (Pink). Terima kasih - SAHABAT BUNDA.`;
   return buildWaLink(item.no_wa, msg);
 }
 
@@ -78,7 +78,7 @@ export function buildTitipKaderWaLink(group) {
     `Assalamu'alaikum Ibu ${group.nama_kader_pj} (${group.nama_posyandu} / ${group.dusun}),\n` +
     `Mohon bantuan titip pesan pengingat jadwal KIA minggu ini untuk warga tanpa HP berikut:\n\n` +
     lines.join("\n") +
-    `\n\nTerima kasih banyak atas bantuannya. — BIDAN PINTAR`;
+    `\n\nTerima kasih banyak atas bantuannya. — SAHABAT BUNDA`;
   return buildWaLink(group.no_wa_kader, msg);
 }
 

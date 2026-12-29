@@ -1,5 +1,5 @@
-const SESSION_COOKIE = "bp_session";
-const DEFAULT_SECRET = "bidan-pintar-dev-secret-ganti-di-cloudflare-env";
+const SESSION_COOKIE = "sb_session";
+const DEFAULT_SECRET = "sahabat-bunda-dev-secret-ganti-di-cloudflare-env";
 
 function base64UrlEncode(bytes) {
   let binary = "";

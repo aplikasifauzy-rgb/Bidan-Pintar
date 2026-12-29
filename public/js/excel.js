@@ -93,7 +93,7 @@ export function downloadTemplateImporExcel() {
       kehamilan_ke: 1,
     },
   ];
-  exportSingleSheetExcel("Template_Impor_Ibu", "BidanPintar", sampleRows, new Date().toISOString().slice(0, 7));
+  exportSingleSheetExcel("Template_Impor_Ibu", "SahabatBunda", sampleRows, new Date().toISOString().slice(0, 7));
 }
 
 export function parseImportExcelFile(file) {

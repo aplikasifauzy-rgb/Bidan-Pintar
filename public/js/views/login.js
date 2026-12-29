@@ -11,7 +11,7 @@ function renderInstallBanner() {
       <div id="pwa-install-banner" class="pwa-install-card">
         <div class="pwa-install-info">
           <i data-lucide="smartphone"></i>
-          <div><strong>Pasang BIDAN PINTAR di HP</strong><br><small>Buka cepat dari layar utama seperti aplikasi asli.</small></div>
+          <div><strong>Pasang SAHABAT BUNDA di HP</strong><br><small>Buka cepat dari layar utama seperti aplikasi asli.</small></div>
         </div>
         <button id="btn-install-pwa" class="btn btn-accent btn-sm" type="button">Pasang</button>
       </div>
@@ -56,9 +56,9 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
         <div class="landing-container">
           <div class="landing-hero">
             <div class="hero-logo-card">
-              <img src="/icons/logo.png" alt="Logo BIDAN PINTAR" />
+              <img src="/icons/logo.png" alt="Logo SAHABAT BUNDA" />
             </div>
-            <h1>BIDAN PINTAR</h1>
+            <h1>SAHABAT BUNDA</h1>
             <p class="hero-tagline">Setup Tahap Awal — Pembuatan Akun Super Admin</p>
           </div>
           <div class="login-card">
@@ -114,9 +114,9 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
           <div class="landing-grid">
             <section class="landing-hero">
               <div class="hero-logo-card">
-                <img src="/icons/logo.png" alt="Logo BIDAN PINTAR" />
+                <img src="/icons/logo.png" alt="Logo SAHABAT BUNDA" />
               </div>
-              <h1>BIDAN PINTAR</h1>
+              <h1>SAHABAT BUNDA</h1>
               <p class="hero-tagline">
                 Layanan digital pemantauan Kesehatan Ibu &amp; Anak (KIA) terpadu untuk Ibu, Kader Posyandu, dan Bidan Desa.
               </p>
@@ -184,7 +184,7 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
           </div>
         </div>
         <footer class="landing-footer">
-          &copy; ${new Date().getFullYear()} BIDAN PINTAR • Kesehatan Ibu &amp; Anak
+          &copy; ${new Date().getFullYear()} SAHABAT BUNDA • Kesehatan Ibu &amp; Anak
         </footer>
       </div>
     `;
@@ -200,7 +200,7 @@ export function renderLoginView(container, { onLoginSuccess, turnstileSiteKey, n
         btnInstall.onclick = async () => {
           const accepted = await triggerInstallPrompt();
           if (accepted) {
-            showToast("Aplikasi BIDAN PINTAR sedang dipasang di HP Anda.", "success");
+            showToast("Aplikasi SAHABAT BUNDA sedang dipasang di HP Anda.", "success");
             const slot = document.getElementById("install-banner-slot");
             if (slot) slot.innerHTML = "";
           }

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "BIDAN PINTAR — Kesehatan Ibu & Anak",
-  "short_name": "Bidan Pintar",
+  "name": "SAHABAT BUNDA — Kesehatan Ibu & Anak",
+  "short_name": "Sahabat Bunda",
   "description": "Aplikasi PWA pemantauan Kesehatan Ibu dan Anak (KIA) untuk Bidan, Kader Posyandu, dan Ibu Hamil.",
   "start_url": "/",
   "scope": "/",

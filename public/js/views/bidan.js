@@ -258,7 +258,7 @@ export async function renderRadarView(container, user) {
             <div class="acc-body">
             <div class="mobile-card-list">
               ${imunisasi_jatuh_tempo.slice(0, 15).map((im) => {
-                const msg = `Assalamu'alaikum Ibu ${im.nama_lengkap}, mengingatkan jadwal imunisasi *${im.jenis_vaksin}* (usia ${im.usia_bulan ?? 0} bln) untuk ananda *${im.nama_anak}* pada ${fmtDate(im.tgl_jatuh_tempo)}. ${im.fungsi ? "Manfaat: " + im.fungsi + "." : ""} Terima kasih — BIDAN PINTAR.`;
+                const msg = `Assalamu'alaikum Ibu ${im.nama_lengkap}, mengingatkan jadwal imunisasi *${im.jenis_vaksin}* (usia ${im.usia_bulan ?? 0} bln) untuk ananda *${im.nama_anak}* pada ${fmtDate(im.tgl_jatuh_tempo)}. ${im.fungsi ? "Manfaat: " + im.fungsi + "." : ""} Terima kasih — SAHABAT BUNDA.`;
                 const wa = im.tipe_kontak === "kader"
                   ? buildWaLink(im.no_wa_kader, `Assalamu'alaikum Ibu Kader, mohon titip ingatkan Ibu ${im.nama_lengkap} untuk imunisasi ${im.jenis_vaksin} ananda ${im.nama_anak}.`)
                   : buildWaLink(im.no_wa, msg);

@@ -217,8 +217,11 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
               <div class="record-card-top">
                 <div>
                   <strong>${esc(b.nama_anak)}</strong> (${b.jenis_kelamin}) • Usia <strong>${b.usia_bulan} bln</strong>
-                  <div style="font-size:0.84rem; color:var(--text-muted);">Ibu ${esc(b.nama_ibu)} (${esc(b.kode_qr)}) • ${esc(b.nama_posyandu || b.dusun || "-")}</div>
-                  <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">NIK Ibu: ${b.nik_ibu ? `<strong>${esc(b.nik_ibu)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}</div>
+                  <div style="font-size:0.84rem; color:var(--text-muted);">Ibu ${esc(b.nama_ibu)} (${esc(b.kode_qr)}) • Tgl Lahir Ibu: <strong>${b.tgl_lahir_ibu ? fmtDate(b.tgl_lahir_ibu) : "-"}</strong> • ${esc(b.nama_posyandu || b.dusun || "-")}</div>
+                  <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
+                    NIK Ibu: ${b.nik_ibu ? `<strong>${esc(b.nik_ibu)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}
+                    • NIK Anak: ${b.nik_anak ? `<strong>${esc(b.nik_anak)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}
+                  </div>
                   <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
                     <span class="badge badge-navy">Imunisasi: ${doneIm}/${totIm}</span>
                     ${isDead

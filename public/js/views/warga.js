@@ -150,7 +150,8 @@ export async function renderWargaView(container) {
                 <div class="record-card-top">
                   <div>
                     <strong style="font-size:1.05rem;">${esc(a.nama_anak)}</strong> (${a.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"})<br>
-                    <small>Lahir ${fmtDate(a.tgl_lahir)} • Usia <strong>${a.usia_bulan} bulan</strong></small>
+                    <small>Lahir ${fmtDate(a.tgl_lahir)} • Usia <strong>${a.usia_bulan} bulan</strong></small><br>
+                    <small style="color:var(--text-muted);">NIK Anak: ${a.nik_anak ? `<strong>${esc(a.nik_anak)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}${(a.bb_lahir_kg || a.pb_lahir_cm || a.lk_lahir_cm) ? ` • Lahir: BB ${a.bb_lahir_kg ?? "-"} kg / PB ${a.pb_lahir_cm ?? "-"} cm / LK ${a.lk_lahir_cm ?? "-"} cm` : ""}</small>
                   </div>
                   <span class="badge badge-navy">Sudah ${sudahIm.length}/${(a.imunisasi || []).length} Imunisasi</span>
                 </div>
@@ -223,12 +224,15 @@ export async function renderWargaView(container) {
         const child = anak.find((x) => x.id === Number(b.dataset.id));
         if (!child) return;
         openModal(`Perbarui Data Bayi — ${child.nama_anak}`, `
-          <div class="alert alert-gold">Ibu dapat mengganti nama sementara (<em>Bayi Ibu ...</em>) menjadi nama lengkap bayi yang sudah diberikan.</div>
-          <form id="form-warga-edit-anak" class="form-grid">
-            <div class="form-group"><label>Nama Lengkap Bayi / Anak *</label><input name="nama_anak" class="form-control" required value="${esc(child.nama_anak)}" /></div>
+          <div class="alert alert-gold">Ibu dapat mengganti nama sementara (<em>Bayi Ibu ...</em>), melengkapi NIK Anak, serta mengisi data lahir bayi (BB/PB/LK).</div>
+          <form id="form-warga-edit-anak" class="form-grid cols-2">
+            <div class="form-group" style="grid-column:1 / -1;"><label>Nama Lengkap Bayi / Anak *</label><input name="nama_anak" class="form-control" required value="${esc(child.nama_anak)}" /></div>
             <div class="form-group"><label>Jenis Kelamin</label><select name="jenis_kelamin" class="form-control"><option value="L" ${child.jenis_kelamin === "L" ? "selected" : ""}>Laki-laki</option><option value="P" ${child.jenis_kelamin === "P" ? "selected" : ""}>Perempuan</option></select></div>
-            <div class="form-group"><label>NIK Anak (jika sudah ada)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" value="${esc(child.nik_anak || "")}" /></div>
-            <button type="submit" class="btn btn-primary btn-block"><i data-lucide="save"></i> Simpan Data Bayi</button>
+            <div class="form-group"><label>NIK Anak (opsional, 16 digit)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" value="${esc(child.nik_anak || "")}" placeholder="Kosongkan jika belum ada" /></div>
+            <div class="form-group"><label>Berat Lahir / BB (kg, opsional)</label><input name="bb_lahir_kg" type="number" step="0.05" class="form-control" value="${child.bb_lahir_kg ?? ""}" placeholder="Contoh: 3.1" /></div>
+            <div class="form-group"><label>Panjang Lahir / PB (cm, opsional)</label><input name="pb_lahir_cm" type="number" step="0.1" class="form-control" value="${child.pb_lahir_cm ?? ""}" placeholder="Contoh: 49.0" /></div>
+            <div class="form-group" style="grid-column:1 / -1;"><label>Lingkar Kepala Lahir / LK (cm, opsional)</label><input name="lk_lahir_cm" type="number" step="0.1" class="form-control" value="${child.lk_lahir_cm ?? ""}" placeholder="Contoh: 34.0" /></div>
+            <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block"><i data-lucide="save"></i> Simpan Data Bayi</button></div>
           </form>
         `);
         document.getElementById("form-warga-edit-anak").onsubmit = async (e) => {

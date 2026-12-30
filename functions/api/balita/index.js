@@ -36,7 +36,7 @@ export async function onRequestGet({ request, data, env }) {
   `).bind(...params).first();
 
   const rows = await env.DB.prepare(`
-    SELECT a.*, i.nama_lengkap AS nama_ibu, i.nik AS nik_ibu, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
+    SELECT a.*, i.nama_lengkap AS nama_ibu, i.tgl_lahir AS tgl_lahir_ibu, i.nik AS nik_ibu, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            d.nama_desa, p.nama_posyandu,
            (SELECT bb_kg FROM penimbangan pb WHERE pb.anak_id = a.id ORDER BY pb.tgl_timbang DESC LIMIT 1) AS bb_terakhir,
            (SELECT tb_cm FROM penimbangan pb WHERE pb.anak_id = a.id ORDER BY pb.tgl_timbang DESC LIMIT 1) AS tb_terakhir,
@@ -79,29 +79,32 @@ export async function onRequestPost({ request, data, env }) {
   }
 
   const ibu = await env.DB.prepare("SELECT id, desa_id, posyandu_id, nik FROM ibu WHERE id = ?").bind(Number(body.ibu_id)).first();
-  if (ibu) {
-    const nikExisting = String(ibu.nik || "").replace(/\D/g, "");
-    const nikInput = body.nik_ibu ? String(body.nik_ibu).replace(/\D/g, "") : "";
-    if (nikExisting.length !== 16) {
-      if (nikInput.length === 16) {
-        await env.DB.prepare("UPDATE ibu SET nik = ?, updated_at = datetime('now') WHERE id = ?").bind(nikInput, ibu.id).run();
-      } else {
-        return jsonResponse({ error: "NIK Ibu / Orang Tua (16 digit) wajib dilengkapi terlebih dahulu agar orang tua bisa login memantau balita." }, 400);
-      }
-    }
-  }
   if (!ibu) return jsonResponse({ error: "Data ibu tidak ditemukan." }, 404);
   if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(ibu.desa_id) !== Number(data.session.desa_id)) {
     return jsonResponse({ error: "Akses ditolak." }, 403);
   }
 
+  const nikExisting = String(ibu.nik || "").replace(/\D/g, "");
+  const nikInput = body.nik_ibu ? String(body.nik_ibu).replace(/\D/g, "") : "";
+  if (nikExisting.length !== 16) {
+    if (nikInput.length === 16) {
+      const dupNik = await env.DB.prepare("SELECT id FROM ibu WHERE nik = ? AND id != ? AND status_aktif = 1").bind(nikInput, ibu.id).first();
+      if (dupNik) return jsonResponse({ error: "NIK Ibu tersebut sudah dipakai warga lain." }, 409);
+      await env.DB.prepare("UPDATE ibu SET nik = ?, updated_at = datetime('now') WHERE id = ?").bind(nikInput, ibu.id).run();
+    } else {
+      return jsonResponse({ error: "NIK Ibu / Orang Tua (16 digit) wajib dilengkapi terlebih dahulu agar orang tua bisa login memantau balita." }, 400);
+    }
+  }
+
+  const nikAnak = body.nik_anak ? String(body.nik_anak).replace(/\D/g, "") : null;
   const res = await env.DB.prepare(`
-    INSERT INTO anak (ibu_id, desa_id, posyandu_id, nama_anak, jenis_kelamin, tgl_lahir, bb_lahir_kg, pb_lahir_cm, lk_lahir_cm, status_aktif)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO anak (ibu_id, desa_id, posyandu_id, nik_anak, nama_anak, jenis_kelamin, tgl_lahir, bb_lahir_kg, pb_lahir_cm, lk_lahir_cm, status_aktif)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `).bind(
     ibu.id,
     ibu.desa_id,
     ibu.posyandu_id,
+    nikAnak || null,
     body.nama_anak.trim(),
     body.jenis_kelamin === "P" ? "P" : "L",
     body.tgl_lahir,

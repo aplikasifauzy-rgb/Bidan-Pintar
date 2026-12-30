@@ -1229,24 +1229,37 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         </div>
       `}
 
-      ${anak.length > 0 ? `
-        <h4 style="margin:12px 0 6px; color:var(--navy);">Anak Terdaftar (${anak.length})</h4>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0 6px;">
+        <h4 style="margin:0; color:var(--navy);">Anak Terdaftar (${anak.length})</h4>
+        ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `
+          <button id="btn-tambah-anak-ibu" class="btn btn-accent btn-sm"><i data-lucide="baby"></i> + Tambah Anak</button>
+        ` : ""}
+      </div>
+      ${anak.length === 0 ? `<small style="color:var(--text-muted);">Belum ada anak terdaftar untuk ibu ini.</small>` : `
         <div class="mobile-card-list">
           ${anak.map((a) => `
             <div class="record-card">
               <div class="record-card-top">
-                <div><strong>${esc(a.nama_anak)}</strong> (${a.jenis_kelamin}) • Usia ${a.usia_bulan} bln</div>
+                <div>
+                  <strong>${esc(a.nama_anak)}</strong> (${a.jenis_kelamin}) • Usia ${a.usia_bulan} bln
+                  <div style="font-size:0.8rem; color:var(--text-muted);">Lahir: ${fmtDate(a.tgl_lahir)} • NIK Anak: ${a.nik_anak ? `<strong>${esc(a.nik_anak)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}</div>
+                </div>
                 <button class="btn btn-primary btn-sm btn-detail-imun-anak" data-id="${a.id}"><i data-lucide="syringe"></i> Imunisasi</button>
               </div>
             </div>
           `).join("")}
         </div>
-      ` : ""}
+      `}
     `);
 
     document.querySelectorAll(".btn-detail-imun-anak").forEach((b) => {
       b.onclick = () => openImunisasiAnakModal(Number(b.dataset.id), user, onUpdated);
     });
+
+    const btnTambahAnak = document.getElementById("btn-tambah-anak-ibu");
+    if (btnTambahAnak) {
+      btnTambahAnak.onclick = () => openTambahAnakModal(ibu, ibuId, user, onUpdated);
+    }
 
     document.querySelectorAll(".btn-edit-anc").forEach((b) => {
       b.onclick = () => {
@@ -1604,6 +1617,51 @@ async function openEditIbuModal(ibu, hamilAktif, ibuId, user, onUpdated) {
     const body = Object.fromEntries(new FormData(e.target).entries());
     try {
       const res = await apiFetch(`/api/ibu/${ibuId}`, { method: "PUT", body });
+      showToast(res.message, "success");
+      openIbuDetailModal(ibuId, user, onUpdated);
+      if (onUpdated) onUpdated();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+}
+
+
+function openTambahAnakModal(ibu, ibuId, user, onUpdated) {
+  const hasNikIbu = String(ibu.nik || "").replace(/\D/g, "").length === 16;
+  openModal(`Tambah Anak — Ibu ${ibu.nama_lengkap}`, `
+    <div class="alert alert-gold">
+      <i data-lucide="baby"></i>
+      <div>Anak baru akan langsung terhubung ke akun <strong>Ibu ${esc(ibu.nama_lengkap)}</strong> (${esc(ibu.kode_qr)}) tanpa membuat profil ibu baru, dan jadwal imunisasi otomatis dibuat.</div>
+    </div>
+    <form id="form-tambah-anak-ibu" class="form-grid cols-2">
+      ${!hasNikIbu ? `
+        <div class="form-group" style="grid-column:1 / -1;">
+          <label>NIK Ibu / Orang Tua (16 Digit, Wajib untuk Login) *</label>
+          <input name="nik_ibu" class="form-control" inputmode="numeric" minlength="16" maxlength="16" required placeholder="Wajib 16 digit NIK Ibu" />
+          <small style="color:var(--navy);">NIK Ibu belum terisi. Lengkapi di sini agar orang tua bisa login memantau anak.</small>
+        </div>
+      ` : ""}
+      <div class="form-group" style="grid-column:1 / -1;"><label>Nama Lengkap Bayi / Anak *</label><input name="nama_anak" class="form-control" required placeholder="Nama lengkap anak" /></div>
+      <div class="form-group"><label>Jenis Kelamin *</label><select name="jenis_kelamin" class="form-control"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+      <div class="form-group"><label>Tanggal Lahir Anak *</label><input name="tgl_lahir" type="date" class="form-control" required /></div>
+      <div class="form-group" style="grid-column:1 / -1;"><label>NIK Anak (opsional, 16 digit)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" placeholder="Kosongkan jika belum ada" /></div>
+      <div class="form-group"><label>BB Lahir (kg, opsional)</label><input name="bb_lahir_kg" type="number" step="0.05" class="form-control" placeholder="3.1" /></div>
+      <div class="form-group"><label>PB Lahir (cm, opsional)</label><input name="pb_lahir_cm" type="number" step="0.1" class="form-control" placeholder="49.0" /></div>
+      <div class="form-group" style="grid-column:1 / -1;"><label>LK Lahir (cm, opsional)</label><input name="lk_lahir_cm" type="number" step="0.1" class="form-control" placeholder="34.0" /></div>
+      <div style="grid-column:1 / -1; display:flex; gap:8px;">
+        <button type="button" id="btn-back-tambah-anak" class="btn btn-outline">Kembali</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;"><i data-lucide="save"></i> Simpan Anak &amp; Buat Jadwal Imunisasi</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById("btn-back-tambah-anak").onclick = () => openIbuDetailModal(ibuId, user, onUpdated);
+  document.getElementById("form-tambah-anak-ibu").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { ibu_id: ibu.id, ...Object.fromEntries(new FormData(e.target).entries()) };
+    try {
+      const res = await apiFetch("/api/balita", { method: "POST", body });
       showToast(res.message, "success");
       openIbuDetailModal(ibuId, user, onUpdated);
       if (onUpdated) onUpdated();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "sahabat-bunda-v16.0.0";
+const CACHE_NAME = "sahabat-bunda-v17.0.0";
 const STATIC_ASSETS = [
   "/",
   "/index.html",

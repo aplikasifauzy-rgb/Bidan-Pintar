@@ -6,28 +6,89 @@ import {
 } from "../excel.js";
 import { esc, refreshIcons, showToast, todayISO } from "../utils.js";
 
+const NAMA_BULAN = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
 export async function renderLaporanView(container, user) {
   const nowYM = todayISO().slice(0, 7);
-  const [nowY, nowM] = nowYM.split("-");
+  const [nowYStr, nowM] = nowYM.split("-");
+  const nowY = Number(nowYStr);
+  const allowedYears = [nowY, nowY - 1];
   const isKoordOrAdmin = ["super_admin", "bidan_koordinator"].includes(user.role);
 
   let desaList = [];
+  let posyanduList = [];
   if (isKoordOrAdmin) {
     try {
       const dRes = await apiFetch("/api/master/desa");
       desaList = dRes.data || [];
     } catch {}
   }
+  try {
+    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${user.desa_id || ""}`);
+    posyanduList = pRes.data || [];
+  } catch {}
+
+  const yearOptionsHtml = (selectedYear) => allowedYears.map((y, idx) =>
+    `<option value="${y}" ${Number(selectedYear) === y ? "selected" : ""}>${y}${idx === 0 ? " (Tahun Berjalan)" : " (1 Tahun Lalu)"}</option>`
+  ).join("");
 
   container.innerHTML = `
     <div class="toolbar">
       <div>
-        <h2 style="margin:0; color:var(--navy);">Pusat Laporan &amp; Excel (.xlsx)</h2>
-        <small style="color:var(--text-muted);">100% diproses instan di browser • Kolom NIK &amp; No. WA otomatis diformat Teks (String)</small>
+        <h2 style="margin:0; color:var(--navy);">Arsip, Rekap Keadaan &amp; Excel (.xlsx)</h2>
+        <small style="color:var(--text-muted);">Rentang data dibatasi tahun berjalan (${nowY}) &amp; 1 tahun lalu (${nowY - 1}) agar sistem tetap ringan</small>
       </div>
     </div>
 
-    
+    <!-- REKAP KEADAAN PER BULAN & TAHUN (K1–K6 & BALITA) -->
+    <div class="card" style="border-top:4px solid var(--gold);">
+      <h3 class="card-title" style="margin-bottom:6px;">
+        <span class="icon-badge gold"><i data-lucide="calendar-search"></i></span>
+        Rekap Keadaan per Bulan &amp; Tahun (K1–K6 &amp; Balita)
+      </h3>
+      <p style="margin:0 0 12px; font-size:0.85rem; color:var(--text-muted);">
+        Potret jumlah Ibu Hamil (K1–K6) dan Balita dihitung berdasarkan tanggal akhir bulan yang dipilih.
+      </p>
+      <div class="kohort-filters" style="margin-bottom:12px;">
+        <div class="form-group">
+          <label for="keadaan-bulan">Bulan</label>
+          <select id="keadaan-bulan" class="form-control">
+            ${NAMA_BULAN.map((nb, i) => {
+              const mv = String(i + 1).padStart(2, "0");
+              return `<option value="${i + 1}" ${mv === nowM ? "selected" : ""}>${nb}</option>`;
+            }).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="keadaan-tahun">Tahun (Maks. 2 Tahun)</label>
+          <select id="keadaan-tahun" class="form-control">
+            ${yearOptionsHtml(nowY)}
+          </select>
+        </div>
+        ${isKoordOrAdmin ? `
+          <div class="form-group">
+            <label for="keadaan-desa">Desa</label>
+            <select id="keadaan-desa" class="form-control">
+              <option value="all">Semua Desa</option>
+              ${desaList.map((d) => `<option value="${d.id}">${esc(d.nama_desa)}</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
+        <div class="form-group">
+          <label for="keadaan-pos">Posyandu</label>
+          <select id="keadaan-pos" class="form-control">
+            <option value="">Semua Posyandu</option>
+            ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+          </select>
+        </div>
+      </div>
+
+      <div id="keadaan-result-box">Memuat rekap keadaan...</div>
+    </div>
+
     <div class="card" style="border-top:4px solid var(--navy);">
       <h3 class="card-title" style="margin-bottom:10px;">
         <span class="icon-badge navy"><i data-lucide="archive"></i></span>
@@ -39,7 +100,9 @@ export async function renderLaporanView(container, user) {
       <div class="form-grid cols-2" style="margin-bottom:12px;">
         <div class="form-group">
           <label>Tahun Arsip (mulai 1 Januari)</label>
-          <input id="arsip-tahun" type="number" class="form-control" value="${nowY}" />
+          <select id="arsip-tahun" class="form-control">
+            ${yearOptionsHtml(nowY)}
+          </select>
         </div>
         ${isKoordOrAdmin ? `
           <div class="form-group">
@@ -64,13 +127,15 @@ export async function renderLaporanView(container, user) {
           <label>Bulan</label>
           <select id="lap-bulan" class="form-control">
             ${["01","02","03","04","05","06","07","08","09","10","11","12"].map((m, i) =>
-              `<option value="${m}" ${m === nowM ? "selected" : ""}>${["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"][i]}</option>`
+              `<option value="${m}" ${m === nowM ? "selected" : ""}>${NAMA_BULAN[i]}</option>`
             ).join("")}
           </select>
         </div>
         <div class="form-group">
           <label>Tahun</label>
-          <input id="lap-tahun" type="number" class="form-control" value="${nowY}" />
+          <select id="lap-tahun" class="form-control">
+            ${yearOptionsHtml(nowY)}
+          </select>
         </div>
         ${isKoordOrAdmin ? `
           <div class="form-group" style="grid-column:1 / -1;">
@@ -124,6 +189,123 @@ export async function renderLaporanView(container, user) {
   `;
   refreshIcons();
 
+  // Load Rekap Keadaan per Bulan & Tahun
+  let lastKeadaanRes = null;
+  const loadKeadaan = async () => {
+    const box = document.getElementById("keadaan-result-box");
+    const b = document.getElementById("keadaan-bulan").value;
+    const t = document.getElementById("keadaan-tahun").value;
+    const d = document.getElementById("keadaan-desa")?.value || "";
+    const p = document.getElementById("keadaan-pos")?.value || "";
+    box.innerHTML = `<p style="color:var(--text-muted);">Memuat rekap keadaan ${NAMA_BULAN[Number(b) - 1]} ${t}...</p>`;
+    try {
+      const qs = new URLSearchParams({
+        bulan: b,
+        tahun: t,
+        ...(d && d !== "all" ? { desa_id: d } : {}),
+        ...(p ? { posyandu_id: p } : {}),
+      });
+      const res = await apiFetch(`/api/laporan/keadaan?${qs}`);
+      lastKeadaanRes = res;
+      const k = res.k1_k6 || {};
+      const kc = k.counts || {};
+      const bal = res.balita || {};
+      const ku = bal.kelompok_umur || {};
+
+      box.innerHTML = `
+        <div class="kpi-grid" style="margin-bottom:12px;">
+          <div class="kpi-card"><div class="icon-badge navy"><i data-lucide="users"></i></div><div><div class="kpi-value">${k.total_bumil ?? 0}</div><div class="kpi-label">Ibu Hamil (${esc(res.periode)})</div></div></div>
+          <div class="kpi-card"><div class="icon-badge red"><i data-lucide="alert-octagon"></i></div><div><div class="kpi-value" style="color:var(--red);">${k.bumil_resti ?? 0}</div><div class="kpi-label">Ibu Hamil RESTI</div></div></div>
+          <div class="kpi-card"><div class="icon-badge green"><i data-lucide="baby"></i></div><div><div class="kpi-value">${bal.total ?? 0}</div><div class="kpi-label">Total Bayi &amp; Balita</div></div></div>
+          <div class="kpi-card"><div class="icon-badge gold"><i data-lucide="sparkles"></i></div><div><div class="kpi-value" style="color:var(--green);">${bal.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir di Bulan Ini</div></div></div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:12px;">
+          <table class="data-table compact-table">
+            <thead>
+              <tr><th colspan="6" style="text-align:center;">Sebaran Ibu Hamil K1–K6 (per ${esc(res.ref_date)})</th></tr>
+              <tr><th style="text-align:center;">K1</th><th style="text-align:center;">K2</th><th style="text-align:center;">K3</th><th style="text-align:center;">K4</th><th style="text-align:center;">K5</th><th style="text-align:center;">K6</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="text-align:center;"><strong>${kc.K1 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${kc.K2 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${kc.K3 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${kc.K4 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${kc.K5 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${kc.K6 ?? 0}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          <span class="badge badge-gold">K1 Lengkap: ${k.k1_lengkap ?? 0}/${k.k1_total ?? 0}</span>
+          <span class="badge badge-navy">K5 Lengkap: ${k.k5_lengkap ?? 0}/${k.k5_total ?? 0}</span>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:12px;">
+          <table class="data-table compact-table">
+            <thead>
+              <tr><th colspan="5" style="text-align:center;">Sebaran Balita per Kelompok Umur (per ${esc(res.ref_date)})</th></tr>
+              <tr><th style="text-align:center;">0–5 bln</th><th style="text-align:center;">6–11 bln</th><th style="text-align:center;">12–23 bln</th><th style="text-align:center;">24–59 bln</th><th style="text-align:center;">&ge; 60 bln</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="text-align:center;"><strong>${ku.u0_5 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${ku.u6_11 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${ku.u12_23 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${ku.u24_59 ?? 0}</strong></td>
+                <td style="text-align:center;"><strong>${ku.u60_plus ?? 0}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-navy">Laki-laki: ${bal.jk?.L ?? 0}</span>
+            <span class="badge badge-gold">Perempuan: ${bal.jk?.P ?? 0}</span>
+            <span class="badge badge-green">Gizi Normal: ${bal.gizi?.normal ?? 0}</span>
+            <span class="badge ${(bal.gizi?.pantauan ?? 0) > 0 ? "badge-red" : "badge-green"}">Perlu Pantauan: ${bal.gizi?.pantauan ?? 0}</span>
+          </div>
+          <button id="btn-dl-keadaan-xlsx" class="btn btn-excel btn-sm"><i data-lucide="download"></i> Download Excel Keadaan (.xlsx)</button>
+        </div>
+      `;
+      refreshIcons();
+
+      document.getElementById("btn-dl-keadaan-xlsx").onclick = () => {
+        if (!lastKeadaanRes) return;
+        exportMultiSheetExcel("Rekap_Keadaan_KIA", lastKeadaanRes.wilayah, {
+          Ringkasan_Keadaan: lastKeadaanRes.ringkasan,
+          Daftar_Bumil_K1_K6: lastKeadaanRes.daftar_bumil,
+          Daftar_Balita: lastKeadaanRes.daftar_balita,
+        }, lastKeadaanRes.periode);
+      };
+    } catch (err) {
+      box.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+    }
+  };
+
+  document.getElementById("keadaan-bulan").onchange = loadKeadaan;
+  document.getElementById("keadaan-tahun").onchange = loadKeadaan;
+  document.getElementById("keadaan-pos").onchange = loadKeadaan;
+  const kDesaEl = document.getElementById("keadaan-desa");
+  if (kDesaEl) {
+    kDesaEl.onchange = async () => {
+      const dVal = kDesaEl.value;
+      const pEl = document.getElementById("keadaan-pos");
+      try {
+        const pRes = await apiFetch(`/api/master/posyandu?desa_id=${dVal !== "all" ? dVal : ""}`);
+        const pList = pRes.data || [];
+        pEl.innerHTML = `<option value="">Semua Posyandu</option>` +
+          pList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
+      } catch {}
+      loadKeadaan();
+    };
+  }
+  loadKeadaan();
+
   const getPeriode = () => {
     const b = document.getElementById("lap-bulan").value;
     const t = document.getElementById("lap-tahun").value;
@@ -132,7 +314,7 @@ export async function renderLaporanView(container, user) {
   };
 
   document.getElementById("btn-dl-arsip-tahun").onclick = async () => {
-    const tahun = document.getElementById("arsip-tahun").value || nowY;
+    const tahun = document.getElementById("arsip-tahun").value || nowYStr;
     const desa_id = document.getElementById("arsip-desa")?.value || "";
     try {
       const qs = new URLSearchParams({ tahun, ...(desa_id && desa_id !== "all" ? { desa_id } : {}) });

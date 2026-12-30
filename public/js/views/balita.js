@@ -5,13 +5,34 @@ import { buildWaLink, closeModal, debounce, esc, fmtDate, openModal, refreshIcon
 import { openDaftarKilatModal } from "./bidan.js";
 import { openMasterImunisasiModal } from "./master_imunisasi.js";
 
-function buildImunisasiWaLink(anakInfo, imItem) {
+const VAKSIN_SCHEDULE_KEY = "sb_jadwal_vaksin_last";
+
+function loadSavedVaksinSchedule() {
+  try {
+    const raw = localStorage.getItem(VAKSIN_SCHEDULE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveVaksinSchedule(obj) {
+  try { localStorage.setItem(VAKSIN_SCHEDULE_KEY, JSON.stringify(obj)); } catch {}
+}
+
+function buildImunisasiWaLink(anakInfo, imItem, overrideSchedule = null) {
   const namaIbu = anakInfo.nama_ibu || "Ibu";
   const namaAnak = anakInfo.nama_anak || "Bayi/Balita";
   const fungsiTxt = imItem.fungsi ? ` (Manfaat: ${imItem.fungsi})` : "";
-  const msg = `Assalamu'alaikum Ibu ${namaIbu}, mengingatkan jadwal imunisasi *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan) untuk ananda *${namaAnak}*${fungsiTxt}. Jadwal: ${fmtDate(imItem.tgl_jadwal)}. Mohon hadir ke Posyandu/Bidan membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
+  const saved = overrideSchedule || loadSavedVaksinSchedule();
+  const useSaved = saved && saved.tgl_vaksin && saved.tgl_vaksin >= todayISO();
+  const tglTampil = useSaved ? fmtDate(saved.tgl_vaksin) : fmtDate(imItem.tgl_jadwal);
+  const jamTxt = useSaved && saved.jam_vaksin ? ` pukul ${saved.jam_vaksin}` : "";
+  const lokTxt = useSaved && saved.lokasi_vaksin ? ` di ${saved.lokasi_vaksin}` : " di Posyandu/Bidan";
+
+  const msg = `Assalamu'alaikum Ibu ${namaIbu}, mengingatkan jadwal imunisasi *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan) untuk ananda *${namaAnak}*${fungsiTxt} pada *${tglTampil}*${jamTxt}${lokTxt}. Mohon hadir membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
   if (anakInfo.tipe_kontak === "kader") {
-    return buildWaLink(anakInfo.no_wa_kader, `Assalamu'alaikum Ibu Kader ${anakInfo.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${namaIbu} (${anakInfo.kode_qr}) untuk imunisasi *${imItem.jenis_vaksin}* ananda *${namaAnak}* (${fmtDate(imItem.tgl_jadwal)}).`);
+    return buildWaLink(anakInfo.no_wa_kader, `Assalamu'alaikum Ibu Kader ${anakInfo.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${namaIbu} (${anakInfo.kode_qr}) untuk imunisasi *${imItem.jenis_vaksin}* ananda *${namaAnak}* pada ${tglTampil}${jamTxt}${lokTxt}.`);
   }
   return buildWaLink(anakInfo.no_wa, msg);
 }
@@ -153,9 +174,9 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
         <small style="color:var(--text-muted);" id="balita-cache-status">Memuat data anak...</small>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btn-broadcast-vaksin" class="btn btn-wa btn-sm"><i data-lucide="megaphone"></i> Jadwal Vaksin &amp; WA Broadcast</button>
         ${canManageMaster ? `<button id="btn-master-imun" class="btn btn-accent btn-sm"><i data-lucide="syringe"></i> Atur Master Imunisasi</button>` : ""}
         <button id="btn-balita-scan" class="btn btn-outline btn-sm"><i data-lucide="qr-code"></i> Scan QR</button>
-        
         <button id="btn-balita-excel" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Excel</button>
       </div>
     </div>
@@ -370,6 +391,10 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
       fetchAndCache(true);
     };
   }
+  const btnBroadcast = document.getElementById("btn-broadcast-vaksin");
+  if (btnBroadcast) {
+    btnBroadcast.onclick = () => openBroadcastVaksinModal(user, { desaId: filterDesaId, posyanduList: allPosyanduList, initialPosId: filterPosId });
+  }
   const btnMaster = document.getElementById("btn-master-imun");
   if (btnMaster) btnMaster.onclick = () => openMasterImunisasiModal(user, () => fetchAndCache(true));
   document.getElementById("btn-balita-scan").onclick = () => {
@@ -384,4 +409,163 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   };
 
   fetchAndCache(false);
+}
+
+
+function openBroadcastVaksinModal(user, { desaId = "", posyanduList = [], initialPosId = "" } = {}) {
+  const saved = loadSavedVaksinSchedule() || {};
+  const defaultTgl = saved.tgl_vaksin && saved.tgl_vaksin >= todayISO() ? saved.tgl_vaksin : todayISO();
+  const defaultJam = saved.jam_vaksin || "08.00 - 11.00 WIB";
+  const isKader = user.role === "kader_posyandu";
+  const defaultPosId = isKader ? String(user.posyandu_id || "") : String(initialPosId || "");
+  const defaultLokasi = saved.lokasi_vaksin || (isKader ? (user.nama_posyandu || "Posyandu") : "Posyandu / Balai Desa");
+
+  openModal("Jadwal Vaksin Serentak & Pengingat WA Broadcast", `
+    <div class="alert alert-gold">
+      <i data-lucide="megaphone"></i>
+      <div>Masukkan <strong>1 tanggal pelaksanaan vaksin</strong> dari Puskesmas/Posyandu. Sistem otomatis mencari semua balita yang sudah masuk usia vaksin, lalu menyiapkan <strong>Teks Broadcast 1-Klik Salin</strong> (untuk Grup WA / Daftar Siaran) serta <strong>tombol WA per Ibu</strong>.</div>
+    </div>
+
+    <div class="form-grid cols-2 card" style="background:var(--bg); margin-bottom:12px;">
+      <div class="form-group">
+        <label for="bv-tgl">Tanggal Pelaksanaan Vaksin *</label>
+        <input id="bv-tgl" type="date" class="form-control" value="${esc(defaultTgl)}" required />
+      </div>
+      <div class="form-group">
+        <label for="bv-jam">Jam Pelaksanaan</label>
+        <input id="bv-jam" class="form-control" value="${esc(defaultJam)}" placeholder="08.00 - 11.00 WIB" />
+      </div>
+      ${!isKader && posyanduList.length > 0 ? `
+        <div class="form-group">
+          <label for="bv-pos">Posyandu</label>
+          <select id="bv-pos" class="form-control">
+            <option value="">Semua Posyandu</option>
+            ${posyanduList.map((p) => `<option value="${p.id}" data-nama="${esc(p.nama_posyandu)}" ${String(p.id) === defaultPosId ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+          </select>
+        </div>
+      ` : ""}
+      <div class="form-group">
+        <label for="bv-lokasi">Lokasi Pelaksanaan</label>
+        <input id="bv-lokasi" class="form-control" value="${esc(defaultLokasi)}" placeholder="Contoh: Posyandu Anggrek" />
+      </div>
+      <div style="grid-column:1 / -1;">
+        <button id="btn-bv-load" type="button" class="btn btn-primary btn-block"><i data-lucide="refresh-cw"></i> Simpan Tanggal &amp; Muat Sasaran Vaksin</button>
+      </div>
+    </div>
+
+    <div id="bv-result-slot"><p style="color:var(--text-muted);">Memuat daftar sasaran vaksin...</p></div>
+  `);
+
+  const posSel = document.getElementById("bv-pos");
+  const lokInput = document.getElementById("bv-lokasi");
+  if (posSel) {
+    posSel.onchange = () => {
+      const opt = posSel.options[posSel.selectedIndex];
+      const namaPos = opt?.dataset?.nama;
+      if (namaPos) lokInput.value = `Posyandu ${namaPos}`;
+      loadTargets();
+    };
+  }
+
+  const loadTargets = async () => {
+    const tgl = document.getElementById("bv-tgl").value || todayISO();
+    const jam = document.getElementById("bv-jam").value.trim();
+    const lokasi = document.getElementById("bv-lokasi").value.trim() || "Posyandu";
+    const posId = isKader ? String(user.posyandu_id || "") : (posSel?.value || "");
+
+    const sched = { tgl_vaksin: tgl, jam_vaksin: jam, lokasi_vaksin: lokasi };
+    saveVaksinSchedule(sched);
+
+    const slot = document.getElementById("bv-result-slot");
+    slot.innerHTML = `<p style="color:var(--text-muted);">Menghitung sasaran vaksin untuk tanggal ${fmtDate(tgl)}...</p>`;
+
+    try {
+      const qs = new URLSearchParams({
+        tgl_vaksin: tgl,
+        ...(desaId ? { desa_id: desaId } : {}),
+        ...(posId ? { posyandu_id: posId } : {}),
+      });
+      const res = await apiFetch(`/api/balita/broadcast-vaksin?${qs}`);
+      const list = res.data || [];
+
+      if (list.length === 0) {
+        slot.innerHTML = `<div class="alert alert-green">Tidak ada balita yang belum vaksin / jatuh tempo pada tanggal <strong>${fmtDate(tgl)}</strong>.</div>`;
+        return;
+      }
+
+      const broadcastLines = [
+        `Assalamu'alaikum Bapak/Ibu,`,
+        `Mengingatkan jadwal *IMUNISASI / VAKSINASI* pada:`,
+        `📅 Tanggal: *${fmtDate(tgl)}*`,
+        ...(jam ? [`⏰ Jam: *${jam}*`] : []),
+        `📍 Lokasi: *${lokasi}*`,
+        ``,
+        `Daftar balita yang dijadwalkan vaksin (${list.length} anak):`,
+        ...list.map((a, idx) => {
+          const vNames = a.vaksin_list.map((v) => v.jenis_vaksin).join(", ");
+          return `${idx + 1}. *${a.nama_anak}* (Ibu ${a.nama_ibu}, ${a.usia_bulan} bln) — ${vNames}`;
+        }),
+        ``,
+        `Mohon hadir membawa Buku KIA (Pink). Terima kasih — *SAHABAT BUNDA*.`,
+      ];
+      const broadcastText = broadcastLines.join("\n");
+      const waGroupShareUrl = `https://wa.me/?text=${encodeURIComponent(broadcastText)}`;
+
+      slot.innerHTML = `
+        <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border); margin-bottom:12px;">
+          <div style="font-weight:700; color:var(--navy); margin-bottom:6px;">
+            Pengumuman Broadcast Siap Kirim (${list.length} Balita Sasaran)
+          </div>
+          <textarea id="bv-broadcast-text" class="form-control" rows="6" readonly style="font-size:0.84rem; background:#fff;">${esc(broadcastText)}</textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button id="btn-bv-copy" type="button" class="btn btn-primary btn-sm"><i data-lucide="copy"></i> Salin Teks Broadcast (1-Klik)</button>
+            <a href="${waGroupShareUrl}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="send"></i> Buka di WhatsApp (Grup / Siaran)</a>
+          </div>
+        </div>
+
+        <h4 style="margin:8px 0; color:var(--navy);">Kirim Pengingat WA per Ibu (${list.length} Balita)</h4>
+        <div class="mobile-card-list">
+          ${list.map((a) => {
+            const vNames = a.vaksin_list.map((v) => v.jenis_vaksin).join(", ");
+            const msgIbu = `Assalamu'alaikum Ibu ${a.nama_ibu}, mengingatkan jadwal imunisasi *${vNames}* untuk ananda *${a.nama_anak}* (${a.usia_bulan} bln) pada *${fmtDate(tgl)}*${jam ? ` pukul ${jam}` : ""} di *${lokasi}*. Mohon membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
+            const waLink = a.tipe_kontak === "kader"
+              ? buildWaLink(a.no_wa_kader, `Assalamu'alaikum Ibu Kader ${a.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${a.nama_ibu} (${a.kode_qr}) untuk vaksin *${vNames}* ananda *${a.nama_anak}* pada ${fmtDate(tgl)}${jam ? ` pukul ${jam}` : ""} di ${lokasi}.`)
+              : buildWaLink(a.no_wa, msgIbu);
+            return `
+              <div class="record-card kuning">
+                <div class="record-card-top">
+                  <div>
+                    <strong>${esc(a.nama_anak)}</strong> (${a.usia_bulan} bln) • Ibu ${esc(a.nama_ibu)}
+                    <div style="font-size:0.82rem; color:var(--navy); margin-top:2px;">Vaksin: <strong>${esc(vNames)}</strong></div>
+                    <small style="color:var(--text-muted);">${esc(a.nama_posyandu)} • Kontak: ${esc(a.tipe_kontak)}</small>
+                  </div>
+                  ${waLink
+                    ? `<a href="${waLink}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="send"></i> ${a.tipe_kontak === "kader" ? "Titip Kader" : "WA Ibu"}</a>`
+                    : `<span class="badge badge-red">No WA Kosong</span>`}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+      refreshIcons();
+
+      document.getElementById("btn-bv-copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(broadcastText);
+          showToast("Teks broadcast tersalin! Silakan Paste ke Grup WA atau Daftar Siaran.", "success");
+        } catch {
+          const ta = document.getElementById("bv-broadcast-text");
+          if (ta) { ta.select(); document.execCommand("copy"); }
+          showToast("Teks broadcast tersalin!", "success");
+        }
+      };
+    } catch (err) {
+      slot.innerHTML = `<div class="alert alert-red">${esc(err.message)}</div>`;
+    }
+  };
+
+  document.getElementById("btn-bv-load").onclick = loadTargets;
+  document.getElementById("bv-tgl").onchange = loadTargets;
+  loadTargets();
 }

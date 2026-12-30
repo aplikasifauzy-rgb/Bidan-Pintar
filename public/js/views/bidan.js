@@ -44,8 +44,6 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
 
   let filterState = {
     posyandu_id: user.role === "kader_posyandu" ? String(user.posyandu_id || "") : "",
-    bulan: "all",
-    tahun: "all",
     selectedK: "",
     selectedKondisi: "",
     selectedBalitaBucket: "",
@@ -80,44 +78,25 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
       </div>
     </div>
 
-    <!-- PANEL FILTER RADAR: POSYANDU, BULAN, TAHUN -->
-    <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-        <div style="font-weight:800; color:var(--navy); font-size:0.98rem; display:flex; align-items:center; gap:8px;">
-          <i data-lucide="sliders-horizontal"></i> Saring Tampilan Data
-        </div>
-        <button id="btn-radar-reset" type="button" class="btn btn-outline btn-sm hidden">
-          <i data-lucide="rotate-ccw"></i> Reset Filter
-        </button>
-      </div>
-      <div class="kohort-filters">
-        ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
-          <div class="form-group">
-            <label for="radar-filter-pos">Posyandu</label>
-            <select id="radar-filter-pos" class="form-control">
-              <option value="">Semua Posyandu</option>
-              ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
-            </select>
+    <!-- PANEL FILTER RADAR: RINGKAS HANYA PILIH POSYANDU -->
+    ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
+      <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <div style="font-weight:800; color:var(--navy); font-size:0.98rem; display:flex; align-items:center; gap:8px;">
+            <i data-lucide="sliders-horizontal"></i> Saring Data per Posyandu
           </div>
-        ` : ""}
-        <div class="form-group">
-          <label for="radar-filter-bulan">Bulan</label>
-          <select id="radar-filter-bulan" class="form-control">
-            <option value="all" selected>Semua Bulan</option>
-            ${["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"].map((nb, i) => `<option value="${String(i + 1).padStart(2, "0")}">${nb}</option>`).join("")}
-          </select>
+          <button id="btn-radar-reset" type="button" class="btn btn-outline btn-sm hidden">
+            <i data-lucide="rotate-ccw"></i> Semua Posyandu
+          </button>
         </div>
-        <div class="form-group">
-          <label for="radar-filter-tahun">Tahun</label>
-          <select id="radar-filter-tahun" class="form-control">
-            <option value="all" selected>Semua Tahun</option>
-            <option value="2026">2026</option>
-            <option value="2027">2027</option>
-            <option value="2025">2025</option>
+        <div class="form-group" style="max-width:420px; margin-bottom:0;">
+          <select id="radar-filter-pos" class="form-control">
+            <option value="">Semua Posyandu</option>
+            ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
           </select>
         </div>
       </div>
-    </div>
+    ` : ""}
 
     <div id="radar-dynamic-content">
       <div class="card">Memuat data &amp; diagram pemantauan...</div>
@@ -140,7 +119,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
     const btnReset = document.getElementById("btn-radar-reset");
     if (!btnReset) return;
     const isDefaultPos = user.role === "kader_posyandu" || !filterState.posyandu_id;
-    const hasFilter = !isDefaultPos || filterState.bulan !== "all" || filterState.tahun !== "all";
+    const hasFilter = !isDefaultPos;
     btnReset.classList.toggle("hidden", !hasFilter);
   };
 
@@ -151,8 +130,6 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
     try {
       const qs = new URLSearchParams({
         ...(filterState.posyandu_id ? { posyandu_id: filterState.posyandu_id } : {}),
-        bulan: filterState.bulan,
-        tahun: filterState.tahun,
       });
       const data = await apiFetch(`/api/dashboard/radar?${qs}`);
       const {
@@ -182,9 +159,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
       };
 
       const needUrgent = konfirmasiKelahiran.length > 0 || (zona_merah?.keluhan?.length || 0) > 0 || (kpi.ibu_resti ?? 0) > 0;
-      const periodeTxt = periode?.ym
-        ? `Periode ${periode.ym}`
-        : (filterState.tahun !== "all" ? `Tahun ${filterState.tahun}` : "Semua Periode (Kohort Aktif)");
+      const periodeTxt = "Kondisi Hari Ini (Real-time)";
 
       slot.innerHTML = `
         <!-- RINGKASAN KONDISI LAPANGAN -->
@@ -224,7 +199,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
           </div>
           <div class="kpi-card" data-open-lahir="1" style="cursor:pointer;" title="Lihat Daftar Bayi Lahir">
             <div class="icon-badge gold"><i data-lucide="sparkles"></i></div>
-            <div><div class="kpi-value" style="color:var(--green);">${kpi.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir (${esc(periode?.ym || "Bln Ini")}) ↗</div></div>
+            <div><div class="kpi-value" style="color:var(--green);">${kpi.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir Bulan Ini ↗</div></div>
           </div>
           <div class="kpi-card" data-open-verif="1" style="cursor:pointer;" title="Lihat Daftar Menunggu Persetujuan">
             <div class="icon-badge ${kpi.menunggu_verifikasi > 0 ? "gold" : "navy"}"><i data-lucide="user-check"></i></div>
@@ -234,59 +209,6 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
             <div class="kpi-card" data-scroll-konf="1" style="cursor:pointer; border-color:var(--red); background:var(--red-bg);">
               <div class="icon-badge red"><i data-lucide="bell-ring"></i></div>
               <div><div class="kpi-value" style="color:var(--red);">${kpi.konfirmasi_lahir}</div><div class="kpi-label">Konfirmasi Lahir ↓</div></div>
-            </div>
-          ` : ""}
-        </div>
-
-        <!-- RECORD / KOTAK RINCIAN K1–K6 (KLIK UNTUK LIHAT DAFTAR NAMA IBU) -->
-        <div class="card" style="margin-bottom:14px;">
-          <div class="card-header" style="margin-bottom:8px;">
-            <h3 class="card-title"><span class="icon-badge navy"><i data-lucide="layers"></i></span> Rekap Kategori K1–K6 (${periode?.k_mode === "anc_bulan" ? `ANC ${esc(periode.ym)}` : (periode?.k_mode === "anc_bulan_kosong" ? `Belum ada ANC ${esc(periode.ym)}` : "Kohort Aktif")})</h3>
-            <small style="color:var(--text-muted);">Ketuk kotak atau batang grafik K1–K6 untuk melihat daftar ibunya</small>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); gap:8px;">
-            ${["K1","K2","K3","K4","K5","K6"].map((kKey) => {
-              const cnt = ck[kKey] ?? 0;
-              const active = filterState.selectedK === kKey;
-              return `
-                <button type="button" class="btn ${active ? "btn-primary" : "btn-outline"} btn-radar-k-box" data-k="${kKey}" style="flex-direction:column; padding:10px 6px; min-height:64px;">
-                  <span style="font-size:0.82rem; opacity:0.85;">${kKey}</span>
-                  <strong style="font-size:1.25rem;">${cnt}</strong>
-                </button>
-              `;
-            }).join("")}
-          </div>
-          ${filterState.selectedK ? `
-            <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="color:var(--navy);">Daftar Ibu Kategori ${esc(filterState.selectedK)} (${(kLists[filterState.selectedK] || []).length})</strong>
-                <button type="button" id="btn-close-k-list" class="btn btn-outline btn-sm">Tutup</button>
-              </div>
-              ${(kLists[filterState.selectedK] || []).length === 0 ? `<small style="color:var(--text-muted);">Tidak ada ibu pada kategori ini.</small>` : `
-                <div class="mobile-card-list">
-                  ${(kLists[filterState.selectedK] || []).map((item) => {
-                    const wa = buildReminderWaLink({ ...item, jenis_jadwal: `pemeriksaan ${filterState.selectedK}` });
-                    return `
-                      <div class="record-card ${item.is_risti ? "risti" : ""}">
-                        <div class="record-card-top">
-                          <div>
-                            <strong>${esc(item.nama_lengkap)}</strong>
-                            <span class="badge badge-navy">${esc(item.kode_qr)}</span>
-                            ${item.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Aman</span>`}
-                            ${filterState.selectedK === "K1" ? `<span class="badge ${item.k1_lengkap ? "badge-green" : "badge-gold"}">${item.k1_lengkap ? "K1 Lengkap" : "K1 Belum Lengkap"}</span>` : ""}
-                            ${filterState.selectedK === "K5" ? `<span class="badge ${item.k5_lengkap ? "badge-green" : "badge-gold"}">${item.k5_lengkap ? "K5 Lengkap" : "K5 Belum Lengkap"}</span>` : ""}
-                            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">${esc(item.nama_posyandu)} • UK ${item.usia_kehamilan_minggu} mg • HPL ${fmtDate(item.hpl)}</div>
-                          </div>
-                          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                            <button class="btn btn-primary btn-sm btn-open-detail" data-id="${item.ibu_id}">Detail</button>
-                            ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="message-circle"></i> WA</a>` : ""}
-                          </div>
-                        </div>
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-              `}
             </div>
           ` : ""}
         </div>
@@ -329,10 +251,50 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
             <div style="height:220px; position:relative;">
               <canvas id="chart-radar-k"></canvas>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:0.84rem;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+              ${["K1","K2","K3","K4","K5","K6"].map((kKey) => `
+                <button type="button" class="btn btn-sm ${filterState.selectedK === kKey ? "btn-primary" : "btn-outline"} btn-radar-k-box" data-k="${kKey}" style="min-height:32px; padding:0 10px; font-size:0.8rem;">
+                  ${kKey}: <strong>${ck[kKey] ?? 0}</strong>
+                </button>
+              `).join("")}
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; font-size:0.84rem;">
               <span class="badge badge-gold">K1 Lengkap (Puskes+Lab+USG): ${cK15.k1_lengkap}/${cK15.k1_total}</span>
               <span class="badge badge-navy">K5 Lengkap (Puskes+Lab+USG): ${cK15.k5_lengkap}/${cK15.k5_total}</span>
             </div>
+            ${filterState.selectedK ? `
+              <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <strong style="color:var(--navy);">Daftar Ibu Kategori ${esc(filterState.selectedK)} (${(kLists[filterState.selectedK] || []).length})</strong>
+                  <button type="button" id="btn-close-k-list" class="btn btn-outline btn-sm">Tutup</button>
+                </div>
+                ${(kLists[filterState.selectedK] || []).length === 0 ? `<small style="color:var(--text-muted);">Tidak ada ibu pada kategori ini.</small>` : `
+                  <div class="mobile-card-list">
+                    ${(kLists[filterState.selectedK] || []).map((item) => {
+                      const wa = buildReminderWaLink({ ...item, jenis_jadwal: `pemeriksaan ${filterState.selectedK}` });
+                      return `
+                        <div class="record-card ${item.is_risti ? "risti" : ""}">
+                          <div class="record-card-top">
+                            <div>
+                              <strong>${esc(item.nama_lengkap)}</strong>
+                              <span class="badge badge-navy">${esc(item.kode_qr)}</span>
+                              ${item.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Aman</span>`}
+                              ${filterState.selectedK === "K1" ? `<span class="badge ${item.k1_lengkap ? "badge-green" : "badge-gold"}">${item.k1_lengkap ? "K1 Lengkap" : "K1 Belum Lengkap"}</span>` : ""}
+                              ${filterState.selectedK === "K5" ? `<span class="badge ${item.k5_lengkap ? "badge-green" : "badge-gold"}">${item.k5_lengkap ? "K5 Lengkap" : "K5 Belum Lengkap"}</span>` : ""}
+                              <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">${esc(item.nama_posyandu)} • UK ${item.usia_kehamilan_minggu} mg • HPL ${fmtDate(item.hpl)}</div>
+                            </div>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                              <button class="btn btn-primary btn-sm btn-open-detail" data-id="${item.ibu_id}">Detail</button>
+                              ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="message-circle"></i> WA</a>` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                `}
+              </div>
+            ` : ""}
           </div>
 
           <div class="card" style="margin-bottom:0;">
@@ -828,8 +790,6 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
 
   const posEl = document.getElementById("radar-filter-pos");
   if (posEl) posEl.onchange = (e) => { filterState.posyandu_id = e.target.value; filterState.selectedK = ""; filterState.selectedKondisi = ""; filterState.selectedBalitaBucket = ""; loadDashboard(); };
-  document.getElementById("radar-filter-bulan").onchange = (e) => { filterState.bulan = e.target.value; filterState.selectedK = ""; loadDashboard(); };
-  document.getElementById("radar-filter-tahun").onchange = (e) => { filterState.tahun = e.target.value; filterState.selectedK = ""; loadDashboard(); };
   const btnReset = document.getElementById("btn-radar-reset");
   if (btnReset) {
     btnReset.onclick = () => {
@@ -837,13 +797,9 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
         filterState.posyandu_id = "";
         if (posEl) posEl.value = "";
       }
-      filterState.bulan = "all";
-      filterState.tahun = "all";
       filterState.selectedK = "";
       filterState.selectedKondisi = "";
       filterState.selectedBalitaBucket = "";
-      document.getElementById("radar-filter-bulan").value = "all";
-      document.getElementById("radar-filter-tahun").value = "all";
       loadDashboard();
     };
   }

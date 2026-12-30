@@ -288,7 +288,8 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
           <div class="alert alert-red">Data anak akan tetap disimpan sebagai arsip kematian (tidak dihapus).</div>
           <form id="form-anak-meninggal" class="form-grid">
             <div class="form-group"><label>Tanggal Meninggal</label><input name="tgl_meninggal" type="date" class="form-control" value="${todayISO()}" required /></div>
-            <div class="form-group"><label>Keterangan</label><input name="alasan_meninggal" class="form-control" placeholder="Catatan kematian anak" /></div>
+            <div class="form-group"><label>Tempat Meninggal (opsional)</label><input name="tempat_meninggal" class="form-control" placeholder="Contoh: Rumah / RS / Puskesmas" /></div>
+            <div class="form-group"><label>Keterangan / Penyebab</label><input name="alasan_meninggal" class="form-control" placeholder="Catatan kematian anak" /></div>
             <button type="submit" class="btn btn-danger btn-block">Simpan Data Kematian Anak</button>
           </form>
         `);

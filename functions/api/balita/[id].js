@@ -63,10 +63,16 @@ export async function onRequestPut({ params, request, data, env }) {
       UPDATE anak
       SET status_meninggal = 1,
           tgl_meninggal = ?,
+          tempat_meninggal = ?,
           alasan_meninggal = ?,
           updated_at = datetime('now')
       WHERE id = ?
-    `).bind(body.tgl_meninggal || todayISO(), body.alasan_meninggal || "Tercatat meninggal", anakId).run();
+    `).bind(
+      body.tgl_meninggal || todayISO(),
+      body.tempat_meninggal ? String(body.tempat_meninggal).trim() : null,
+      body.alasan_meninggal || "Tercatat meninggal",
+      anakId
+    ).run();
     return jsonResponse({ ok: true, message: "Status kematian anak telah dicatat dan tetap disimpan sebagai data." });
   }
 

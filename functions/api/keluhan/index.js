@@ -44,6 +44,9 @@ export async function onRequestPost({ request, data, env }) {
 
   const ibu = await env.DB.prepare("SELECT id, desa_id FROM ibu WHERE id = ?").bind(ibuId).first();
   if (!ibu) return jsonResponse({ error: "Data ibu tidak ditemukan." }, 404);
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(ibu.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk pasien di luar desa Anda." }, 403);
+  }
 
   const tingkat = ["ringan", "sedang", "bahaya"].includes(body.tingkat) ? body.tingkat : "sedang";
   const res = await env.DB.prepare(`
@@ -67,6 +70,12 @@ export async function onRequestPut({ request, data, env }) {
   const body = await request.json().catch(() => null);
   const id = Number(body?.id);
   if (!id) return jsonResponse({ error: "ID keluhan wajib diisi." }, 400);
+
+  const existing = await env.DB.prepare("SELECT id, desa_id FROM keluhan_warga WHERE id = ?").bind(id).first();
+  if (!existing) return jsonResponse({ error: "Data keluhan tidak ditemukan." }, 404);
+  if (data.session.role === "bidan_desa" && Number(existing.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk keluhan di luar desa Anda." }, 403);
+  }
 
   const status = ["baru", "ditindaklanjuti", "selesai"].includes(body.status) ? body.status : "selesai";
   await env.DB.prepare(`

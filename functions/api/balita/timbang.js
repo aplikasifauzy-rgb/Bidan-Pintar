@@ -9,6 +9,15 @@ export async function onRequestGet({ request, data, env }) {
   const anakId = Number(url.searchParams.get("anak_id"));
   if (!anakId) return jsonResponse({ error: "anak_id wajib diisi." }, 400);
 
+  const anak = await env.DB.prepare("SELECT id, ibu_id, desa_id FROM anak WHERE id = ?").bind(anakId).first();
+  if (!anak) return jsonResponse({ error: "Data anak tidak ditemukan." }, 404);
+  if (data.session.role === "warga" && Number(anak.ibu_id) !== Number(data.session.ibu_id)) {
+    return jsonResponse({ error: "Akses ditolak." }, 403);
+  }
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(anak.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk data anak di luar desa Anda." }, 403);
+  }
+
   const res = await env.DB.prepare(
     "SELECT * FROM penimbangan WHERE anak_id = ? ORDER BY tgl_timbang DESC, id DESC LIMIT 36"
   ).bind(anakId).all();

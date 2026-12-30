@@ -122,10 +122,16 @@ export async function onRequestPut({ params, request, data, env }) {
         SET status_meninggal = 1,
             status_kia = 'meninggal',
             tgl_meninggal = ?,
+            tempat_meninggal = ?,
             alasan_meninggal = ?,
             updated_at = datetime('now')
         WHERE id = ?
-      `).bind(body.tgl_meninggal || new Date().toISOString().slice(0, 10), body.alasan_meninggal || "Tercatat meninggal", ibuId),
+      `).bind(
+        body.tgl_meninggal || new Date().toISOString().slice(0, 10),
+        body.tempat_meninggal ? String(body.tempat_meninggal).trim() : null,
+        body.alasan_meninggal || "Tercatat meninggal",
+        ibuId
+      ),
       env.DB.prepare("UPDATE kehamilan SET status_aktif = 0, updated_at = datetime('now') WHERE ibu_id = ? AND status_aktif = 1").bind(ibuId),
     ]);
     return jsonResponse({ ok: true, message: "Status kematian ibu telah dicatat dan disimpan sebagai data." });

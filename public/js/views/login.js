@@ -279,7 +279,7 @@ async function openRegisterModal(turnstileSiteKey) {
 
   let turnstileToken = "";
 
-  openModal("Pendaftaran Mandiri — Ibu Hamil atau Balita", `
+  openModal("Pendaftaran Mandiri — Ibu Hamil / KIA", `
     <div class="alert alert-gold">
       <i data-lucide="shield-alert"></i>
       <div>Pilih jenis pendaftaran di bawah. Jika bayi sudah lahir, pilih <strong>Bayi / Balita</strong> agar jadwal imunisasi otomatis dibuat.</div>
@@ -344,25 +344,6 @@ async function openRegisterModal(turnstileSiteKey) {
         <input name="hpht" id="reg-hpht" type="date" class="form-control" />
         <small id="reg-hpl-preview" style="color:var(--navy); font-weight:600;"></small>
       </div>
-      <div class="form-group reg-balita-only hidden">
-        <label>Nama Lengkap Bayi / Balita *</label>
-        <input name="nama_anak" id="reg-nama-anak" class="form-control" placeholder="Nama lengkap anak" />
-      </div>
-      <div class="form-group reg-balita-only hidden">
-        <label>Tanggal Lahir Bayi / Balita *</label>
-        <input name="tgl_lahir_anak" id="reg-tgl-anak" type="date" class="form-control" />
-      </div>
-      <div class="form-group reg-balita-only hidden">
-        <label>Jenis Kelamin Anak</label>
-        <select name="jenis_kelamin_anak" class="form-control">
-          <option value="L">Laki-laki</option>
-          <option value="P">Perempuan</option>
-        </select>
-      </div>
-      <div class="form-group reg-balita-only hidden">
-        <label>Berat Lahir (kg, opsional)</label>
-        <input name="bb_lahir_kg" type="number" step="0.05" class="form-control" placeholder="Contoh: 3.1" />
-      </div>
       <div class="form-group">
         <label>Tipe Kontak WhatsApp</label>
         <select name="tipe_kontak" id="reg-tipe-kontak" class="form-control">
@@ -396,20 +377,6 @@ async function openRegisterModal(turnstileSiteKey) {
     pSel.innerHTML = `<option value="">-- Pilih Posyandu --</option>` +
       (pRes.data || []).map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("");
   });
-
-  const setRegMode = (mode) => {
-    document.getElementById("reg-tipe-daftar").value = mode;
-    document.getElementById("reg-mode-hamil").classList.toggle("active", mode === "hamil");
-    document.getElementById("reg-mode-balita").classList.toggle("active", mode === "balita");
-    document.querySelectorAll(".reg-hamil-only").forEach((el) => el.classList.toggle("hidden", mode !== "hamil"));
-    document.querySelectorAll(".reg-balita-only").forEach((el) => el.classList.toggle("hidden", mode !== "balita"));
-    const na = document.getElementById("reg-nama-anak");
-    const ta = document.getElementById("reg-tgl-anak");
-    if (na) na.required = (mode === "balita");
-    if (ta) ta.required = (mode === "balita");
-  };
-  document.getElementById("reg-mode-hamil").onclick = () => setRegMode("hamil");
-  document.getElementById("reg-mode-balita").onclick = () => setRegMode("balita");
 
   const hphtInput = document.getElementById("reg-hpht");
   hphtInput.addEventListener("change", () => {

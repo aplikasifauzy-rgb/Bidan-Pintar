@@ -21,6 +21,9 @@ export async function onRequestGet({ request, data, env }) {
   if (data.session.role === "warga" && Number(anakInfo.ibu_id) !== Number(data.session.ibu_id)) {
     return jsonResponse({ error: "Akses ditolak." }, 403);
   }
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(anakInfo.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk data anak di luar desa Anda." }, 403);
+  }
 
   let res = await env.DB.prepare(
     "SELECT * FROM imunisasi WHERE anak_id = ? ORDER BY COALESCE(usia_bulan, 0) ASC, tgl_jadwal ASC, id ASC"
@@ -54,6 +57,9 @@ export async function onRequestPost({ request, data, env }) {
 
   const anak = await env.DB.prepare("SELECT id, desa_id, tgl_lahir FROM anak WHERE id = ?").bind(anakId).first();
   if (!anak) return jsonResponse({ error: "Anak tidak ditemukan." }, 404);
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(anak.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk anak di luar desa Anda." }, 403);
+  }
 
   const existing = await env.DB.prepare("SELECT LOWER(jenis_vaksin) AS v FROM imunisasi WHERE anak_id = ?").bind(anakId).all();
   const haveSet = new Set((existing.results || []).map((r) => r.v));
@@ -78,6 +84,12 @@ export async function onRequestPut({ request, data, env }) {
   const body = await request.json().catch(() => null);
   const id = Number(body?.id);
   if (!id) return jsonResponse({ error: "ID imunisasi wajib diisi." }, 400);
+
+  const existing = await env.DB.prepare("SELECT id, desa_id FROM imunisasi WHERE id = ?").bind(id).first();
+  if (!existing) return jsonResponse({ error: "Data imunisasi tidak ditemukan." }, 404);
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(existing.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk data imunisasi di luar desa Anda." }, 403);
+  }
 
   const status = body.status === "sudah" ? "sudah" : "belum";
   const tglPemberian = status === "sudah" ? (body.tgl_pemberian || todayISO()) : null;

@@ -1,5 +1,5 @@
 import { jsonResponse, requireRoles } from "../../_lib/auth.js";
-import { calcUsiaBulan, calcUsiaKehamilanMinggu, todayISO } from "../../_lib/clinical.js";
+import { calcUsiaBulan, calcUsiaKehamilanMinggu, getKategoriK, todayISO } from "../../_lib/clinical.js";
 import { resolveTenantDesaId } from "../../_lib/db.js";
 
 function calcUmurTahun(tglLahir, refDate) {
@@ -102,8 +102,19 @@ export async function onRequestGet({ request, data, env }) {
     ORDER BY LOWER(i.nama_lengkap) ASC
   `).bind(...pDesa, startDate, endDate).all();
 
-  const spm_k6 = (k6Res.results || []).map((r, idx) => {
+  const allBumilK6Pool = (k6Res.results || []).map((r) => {
     const uk = r.hpht ? calcUsiaKehamilanMinggu(r.hpht, today) : 0;
+    return { ...r, uk, kategori_k: getKategoriK(uk) };
+  });
+  const onlyK6 = allBumilK6Pool.filter((r) => r.kategori_k === "K6");
+  const spm_k6_meta = {
+    total_bumil: allBumilK6Pool.length,
+    total_k6: onlyK6.length,
+    non_k6_excluded: Math.max(0, allBumilK6Pool.length - onlyK6.length),
+  };
+
+  const spm_k6 = onlyK6.map((r, idx) => {
+    const uk = r.uk;
     const g = Number(r.kehamilan_ke || 1);
     const p = Number(r.paritas ?? Math.max(0, g - 1));
     const a = Number(r.abortus ?? 0);
@@ -198,6 +209,7 @@ export async function onRequestGet({ request, data, env }) {
     spm_bulin,
     spm_kn_lengkap,
     spm_k6,
+    spm_k6_meta,
     spm_balita,
     data_kematian,
     anc_12t: ancRes.results || [],

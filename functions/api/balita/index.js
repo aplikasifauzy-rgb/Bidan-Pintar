@@ -36,7 +36,7 @@ export async function onRequestGet({ request, data, env }) {
   `).bind(...params).first();
 
   const rows = await env.DB.prepare(`
-    SELECT a.*, i.nama_lengkap AS nama_ibu, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
+    SELECT a.*, i.nama_lengkap AS nama_ibu, i.nik AS nik_ibu, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            d.nama_desa, p.nama_posyandu,
            (SELECT bb_kg FROM penimbangan pb WHERE pb.anak_id = a.id ORDER BY pb.tgl_timbang DESC LIMIT 1) AS bb_terakhir,
            (SELECT tb_cm FROM penimbangan pb WHERE pb.anak_id = a.id ORDER BY pb.tgl_timbang DESC LIMIT 1) AS tb_terakhir,

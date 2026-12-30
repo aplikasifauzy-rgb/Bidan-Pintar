@@ -28,6 +28,7 @@ const K_SPEC = [
 
 let radarChartK = null;
 let radarChartKondisi = null;
+let radarChartBalita = null;
 
 // ============================================================================
 // A. DASHBOARD BIDAN INTERAKTIF (RAMAH BIDAN AWAM / SEPUH + FILTER + DIAGRAM)
@@ -43,8 +44,6 @@ export async function renderRadarView(container, user) {
 
   let filterState = {
     posyandu_id: user.role === "kader_posyandu" ? String(user.posyandu_id || "") : "",
-    kategori_k: "",
-    status_filter: "all",
   };
 
   container.innerHTML = `
@@ -67,43 +66,21 @@ export async function renderRadarView(container, user) {
       </div>
     </div>
 
-    <!-- PANEL FILTER INTERAKTIF (BESAR & JELAS UNTUK BIDAN AWAM/SEPUH) -->
-    <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
-      <div style="font-weight:800; color:var(--navy); margin-bottom:10px; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
-        <i data-lucide="sliders-horizontal"></i> Saring Tampilan Data
-      </div>
-      <div class="kohort-filters">
-        ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
-          <div class="form-group">
-            <label>Pilih Posyandu</label>
-            <select id="radar-filter-pos" class="form-control">
-              <option value="">Semua Posyandu</option>
-              ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
-            </select>
-          </div>
-        ` : ""}
-        <div class="form-group">
-          <label>Kategori Kehamilan (K1–K6)</label>
-          <select id="radar-filter-k" class="form-control">
-            <option value="">Semua Kategori (K1 s/d K6)</option>
-            <option value="K1">K1 (0–12 minggu — Puskes, Lab, USG)</option>
-            <option value="K2">K2 (13–24 minggu)</option>
-            <option value="K3">K3 (25–28 minggu)</option>
-            <option value="K4">K4 (29–32 minggu)</option>
-            <option value="K5">K5 (33–36 minggu — Puskes, Lab, USG)</option>
-            <option value="K6">K6 (37–40 minggu)</option>
-          </select>
+    <!-- PANEL FILTER INTERAKTIF (RINGKAS: PILIH POSYANDU) -->
+    ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
+      <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
+        <div style="font-weight:800; color:var(--navy); margin-bottom:10px; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
+          <i data-lucide="sliders-horizontal"></i> Saring Tampilan Data
         </div>
-        <div class="form-group">
-          <label>Kondisi Ibu Hamil</label>
-          <select id="radar-filter-status" class="form-control">
-            <option value="all">Semua Ibu Hamil</option>
-            <option value="resti">Hanya Ibu RESTI (Risiko Tinggi)</option>
-            <option value="menunggu">Hanya Menunggu Persetujuan</option>
+        <div class="form-group" style="max-width:420px;">
+          <label for="radar-filter-pos">Pilih Posyandu</label>
+          <select id="radar-filter-pos" class="form-control">
+            <option value="">Semua Posyandu</option>
+            ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
           </select>
         </div>
       </div>
-    </div>
+    ` : ""}
 
     <div id="radar-dynamic-content">
       <div class="card">Memuat data &amp; diagram pemantauan...</div>
@@ -128,14 +105,13 @@ export async function renderRadarView(container, user) {
     try {
       const qs = new URLSearchParams({
         ...(filterState.posyandu_id ? { posyandu_id: filterState.posyandu_id } : {}),
-        ...(filterState.kategori_k ? { kategori_k: filterState.kategori_k } : {}),
-        ...(filterState.status_filter ? { status_filter: filterState.status_filter } : {}),
       });
       const data = await apiFetch(`/api/dashboard/radar?${qs}`);
       const { kpi, charts, zona_merah, zona_kuning, imunisasi_jatuh_tempo, titip_pesan_kader } = data;
       const ck = charts?.kategori_k || { K1: 0, K2: 0, K3: 0, K4: 0, K5: 0, K6: 0 };
       const cKond = charts?.kondisi || { aman: 0, resti: 0 };
       const cK15 = charts?.k1_k5 || { k1_total: 0, k1_lengkap: 0, k5_total: 0, k5_lengkap: 0 };
+      const cBal = charts?.balita || { kelompok_umur: { u0_5: 0, u6_11: 0, u12_23: 0, u24_59: 0, u60_plus: 0 }, jk: { L: 0, P: 0 }, gizi: { normal: 0, pantauan: 0 }, total: 0 };
 
       slot.innerHTML = `
         <!-- RINGKASAN ANGKA BESAR -->
@@ -190,6 +166,25 @@ export async function renderRadarView(container, user) {
               <span style="color:var(--green);">● Aman: ${cKond.aman} Ibu</span>
               <span style="color:var(--red);">● RESTI: ${cKond.resti} Ibu</span>
             </div>
+          </div>
+        </div>
+
+        <!-- GRAFIK BALITA -->
+        <div class="card" style="margin-top:14px; margin-bottom:0;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title">
+              <span class="icon-badge green"><i data-lucide="baby"></i></span>
+              Grafik Balita per Kelompok Umur (${cBal.total} Balita Aktif)
+            </h3>
+          </div>
+          <div style="height:220px; position:relative;">
+            <canvas id="chart-radar-balita"></canvas>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:0.84rem;">
+            <span class="badge badge-navy">Laki-laki: ${cBal.jk.L}</span>
+            <span class="badge badge-gold">Perempuan: ${cBal.jk.P}</span>
+            <span class="badge badge-green">Gizi Normal: ${cBal.gizi.normal}</span>
+            <span class="badge ${cBal.gizi.pantauan > 0 ? "badge-red" : "badge-green"}">Perlu Pantauan: ${cBal.gizi.pantauan}</span>
           </div>
         </div>
 
@@ -349,6 +344,7 @@ export async function renderRadarView(container, user) {
       if (window.Chart) {
         if (radarChartK) { try { radarChartK.destroy(); } catch {} }
         if (radarChartKondisi) { try { radarChartKondisi.destroy(); } catch {} }
+        if (radarChartBalita) { try { radarChartBalita.destroy(); } catch {} }
 
         const ctxK = document.getElementById("chart-radar-k")?.getContext("2d");
         if (ctxK) {
@@ -393,6 +389,32 @@ export async function renderRadarView(container, user) {
               maintainAspectRatio: false,
               cutout: "58%",
               plugins: { legend: { display: false } },
+            },
+          });
+        }
+
+        const ctxBal = document.getElementById("chart-radar-balita")?.getContext("2d");
+        if (ctxBal) {
+          const ku = cBal.kelompok_umur || {};
+          radarChartBalita = new window.Chart(ctxBal, {
+            type: "bar",
+            data: {
+              labels: ["0–5 bln", "6–11 bln", "12–23 bln", "24–59 bln", ">= 60 bln"],
+              datasets: [{
+                label: "Jumlah Balita",
+                data: [ku.u0_5 || 0, ku.u6_11 || 0, ku.u12_23 || 0, ku.u24_59 || 0, ku.u60_plus || 0],
+                backgroundColor: ["#F5B700", "#15803D", "#0F2540", "#1B3B6F", "#64748B"],
+                borderRadius: 8,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 12, weight: "bold" } } },
+                x: { ticks: { font: { size: 11, weight: "bold" } }, grid: { display: false } },
+              },
             },
           });
         }
@@ -452,8 +474,6 @@ export async function renderRadarView(container, user) {
 
   const posEl = document.getElementById("radar-filter-pos");
   if (posEl) posEl.onchange = (e) => { filterState.posyandu_id = e.target.value; loadDashboard(); };
-  document.getElementById("radar-filter-k").onchange = (e) => { filterState.kategori_k = e.target.value; loadDashboard(); };
-  document.getElementById("radar-filter-status").onchange = (e) => { filterState.status_filter = e.target.value; loadDashboard(); };
 
   loadDashboard();
 }
@@ -1082,6 +1102,7 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${isBidanOrAdmin && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
           ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Bidan</span>` : ""}
+          ${isBidanOrAdmin ? `<button id="btn-edit-profil-ibu" class="btn btn-primary btn-sm"><i data-lucide="pencil"></i> Edit Profil Ibu</button>` : ""}
           ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Edit NIK</button>
           <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
           ${isBidanOrAdmin ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
@@ -1233,6 +1254,11 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         if (rec) openEditAncModal(rec, ibu, ibuId, user, onUpdated);
       };
     });
+
+    const btnEditProfilIbu = document.getElementById("btn-edit-profil-ibu");
+    if (btnEditProfilIbu) {
+      btnEditProfilIbu.onclick = () => openEditIbuModal(ibu, hamilAktif, ibuId, user, onUpdated);
+    }
 
     const btnEditNik = document.getElementById("btn-edit-nik");
     if (btnEditNik) {
@@ -1507,6 +1533,78 @@ function openEditAncModal(rec, ibu, ibuId, user, onUpdated) {
     try {
       const res = await apiFetch("/api/anc", { method: "PUT", body });
       showToast(res.message, res.is_risti ? "error" : "success");
+      openIbuDetailModal(ibuId, user, onUpdated);
+      if (onUpdated) onUpdated();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+}
+
+
+async function openEditIbuModal(ibu, hamilAktif, ibuId, user, onUpdated) {
+  let posOpts = [];
+  try {
+    const pRes = await apiFetch(`/api/master/posyandu?desa_id=${ibu.desa_id || ""}`);
+    posOpts = pRes.data || [];
+  } catch {}
+
+  openModal(`Edit Profil Ibu — ${ibu.nama_lengkap}`, `
+    <form id="form-edit-profil-ibu" class="form-grid cols-2">
+      <div class="form-group"><label>Nama Lengkap Ibu *</label><input name="nama_lengkap" class="form-control" required value="${esc(ibu.nama_lengkap || "")}" /></div>
+      <div class="form-group"><label>Tanggal Lahir *</label><input name="tgl_lahir" type="date" class="form-control" required value="${esc((ibu.tgl_lahir || "").slice(0, 10))}" /></div>
+      <div class="form-group"><label>NIK Ibu (16 Digit)</label><input name="nik" class="form-control" inputmode="numeric" maxlength="16" value="${esc(ibu.nik || "")}" placeholder="16 digit" /></div>
+      <div class="form-group"><label>No. KK (opsional)</label><input name="no_kk" class="form-control" inputmode="numeric" maxlength="16" value="${esc(ibu.no_kk || "")}" placeholder="16 digit" /></div>
+      <div class="form-group"><label>Nama Suami</label><input name="nama_suami" class="form-control" value="${esc(ibu.nama_suami || "")}" /></div>
+      <div class="form-group">
+        <label>Golongan Darah</label>
+        <select name="gol_darah" class="form-control">
+          ${["Belum Tahu", "A", "B", "AB", "O"].map((g) => `<option value="${g}" ${ibu.gol_darah === g ? "selected" : ""}>${g}</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Posyandu Wilayah</label>
+        <select name="posyandu_id" class="form-control">
+          <option value="">-- Pilih Posyandu --</option>
+          ${posOpts.map((p) => `<option value="${p.id}" ${Number(ibu.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+        </select>
+      </div>
+      <div class="form-group"><label>Dusun / Blok</label><input name="dusun" class="form-control" value="${esc(ibu.dusun || "")}" /></div>
+      <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div><label>RT</label><input name="rt" class="form-control" value="${esc(ibu.rt || "")}" /></div>
+        <div><label>RW</label><input name="rw" class="form-control" value="${esc(ibu.rw || "")}" /></div>
+      </div>
+      <div class="form-group">
+        <label>Tipe Kontak</label>
+        <select name="tipe_kontak" class="form-control">
+          <option value="pribadi" ${ibu.tipe_kontak === "pribadi" ? "selected" : ""}>HP Pribadi</option>
+          <option value="keluarga" ${ibu.tipe_kontak === "keluarga" ? "selected" : ""}>HP Keluarga / Suami</option>
+          <option value="kader" ${ibu.tipe_kontak === "kader" ? "selected" : ""}>Tanpa HP (Titip Kader)</option>
+        </select>
+      </div>
+      <div class="form-group"><label>No. WhatsApp</label><input name="no_wa" class="form-control" inputmode="tel" value="${esc(ibu.no_wa || "")}" placeholder="08..." /></div>
+      <div class="form-group"><label>Nama Pemilik WA (jika HP keluarga)</label><input name="nama_pemilik_wa" class="form-control" value="${esc(ibu.nama_pemilik_wa || "")}" /></div>
+      <div class="form-group"><label>HPHT (jika hamil)</label><input name="hpht" type="date" class="form-control" value="${esc((hamilAktif?.hpht || "").slice(0, 10))}" /></div>
+      <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+        <div><label>G</label><input name="kehamilan_ke" type="number" min="1" class="form-control" value="${hamilAktif?.kehamilan_ke ?? 1}" /></div>
+        <div><label>P</label><input name="paritas" type="number" min="0" class="form-control" value="${hamilAktif?.paritas ?? 0}" /></div>
+        <div><label>A</label><input name="abortus" type="number" min="0" class="form-control" value="${hamilAktif?.abortus ?? 0}" /></div>
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;"><label>Catatan Bidan</label><input name="catatan_bidan" class="form-control" value="${esc(ibu.catatan_bidan || "")}" /></div>
+      <div style="grid-column:1 / -1; display:flex; gap:8px;">
+        <button type="button" id="btn-back-edit-ibu" class="btn btn-outline">Kembali</button>
+        <button type="submit" class="btn btn-primary" style="flex:1;"><i data-lucide="save"></i> Simpan Perubahan Profil Ibu</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById("btn-back-edit-ibu").onclick = () => openIbuDetailModal(ibuId, user, onUpdated);
+  document.getElementById("form-edit-profil-ibu").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const res = await apiFetch(`/api/ibu/${ibuId}`, { method: "PUT", body });
+      showToast(res.message, "success");
       openIbuDetailModal(ibuId, user, onUpdated);
       if (onUpdated) onUpdated();
     } catch (err) {

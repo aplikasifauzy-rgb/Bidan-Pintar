@@ -194,10 +194,14 @@ export async function renderExportSpmView(container, user) {
       const desaName = res.desa?.nama_desa || "Desa";
 
       if (state.tab === "spm") {
+        const k6Meta = res.spm_k6_meta || { total_bumil: (res.spm_k6 || []).length, total_k6: (res.spm_k6 || []).length, non_k6_excluded: 0 };
+        const k6Note = k6Meta.non_k6_excluded > 0
+          ? `Khusus K6: ${k6Meta.total_k6} ibu tersaring • ${k6Meta.non_k6_excluded} bumil K1–K5 tidak ikut disalin`
+          : `Khusus K6: ${k6Meta.total_k6} ibu (tidak ada bumil K1–K5 yang tersaring keluar)`;
         const sheets = [
           { key: "spm_bulin", title: "1. BNBA SPM BULIN (Ibu Bersalin)", rows: res.spm_bulin || [], fname: "SPM_BULIN" },
           { key: "spm_kn_lengkap", title: "2. BNBA SPM KN Lengkap", rows: res.spm_kn_lengkap || [], fname: "SPM_KN_Lengkap" },
-          { key: "spm_k6", title: "3. BNBA SPM K6 (Ibu Hamil)", rows: res.spm_k6 || [], fname: "SPM_K6" },
+          { key: "spm_k6", title: "3. BNBA SPM K6 (Khusus Ibu Hamil K6)", rows: res.spm_k6 || [], fname: "SPM_K6", note: k6Note },
           { key: "spm_balita", title: "4. BNBA SPM Pel. Kesehatan Balita", rows: res.spm_balita || [], fname: "SPM_Balita" },
           { key: "data_kematian", title: "5. DATA KEMATIAN", rows: res.data_kematian || [], fname: "Data_Kematian" },
         ];
@@ -217,7 +221,7 @@ export async function renderExportSpmView(container, user) {
             ${sheets.map((s) => `
               <div class="record-card">
                 <div class="record-card-top">
-                  <div><strong>${esc(s.title)}</strong><br><small style="color:var(--text-muted);">${s.rows.length} baris data (${esc(res.start_date)} s/d ${esc(res.end_date)})</small></div>
+                  <div><strong>${esc(s.title)}</strong><br><small style="color:var(--text-muted);">${s.rows.length} baris data (${esc(res.start_date)} s/d ${esc(res.end_date)})</small>${s.note ? `<div style="margin-top:4px;"><span class="badge badge-gold">${esc(s.note)}</span></div>` : ""}</div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     <button class="btn btn-outline btn-sm btn-copy-spm" data-key="${s.key}" data-title="${esc(s.title)}"><i data-lucide="copy"></i> Salin Tabel</button>
                     <button class="btn btn-excel btn-sm btn-dl-spm" data-key="${s.key}" data-fname="${s.fname}"><i data-lucide="download"></i> Download .xlsx</button>

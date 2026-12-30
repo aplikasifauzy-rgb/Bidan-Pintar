@@ -162,49 +162,64 @@ export async function onRequestPut({ params, request, data, env }) {
     if (dup) return jsonResponse({ error: "NIK tersebut sudah dipakai warga lain." }, 409);
   }
 
+  const noKk = body.no_kk !== undefined ? (String(body.no_kk).replace(/\D/g, "") || null) : existing.no_kk;
+
   await env.DB.prepare(`
     UPDATE ibu
     SET nik = ?,
+        no_kk = ?,
         nama_lengkap = COALESCE(?, nama_lengkap),
         tgl_lahir = COALESCE(?, tgl_lahir),
-        nama_suami = COALESCE(?, nama_suami),
+        nama_suami = ?,
         posyandu_id = COALESCE(?, posyandu_id),
-        dusun = COALESCE(?, dusun),
-        rt = COALESCE(?, rt),
-        rw = COALESCE(?, rw),
+        dusun = ?,
+        rt = ?,
+        rw = ?,
         gol_darah = COALESCE(?, gol_darah),
         tipe_kontak = COALESCE(?, tipe_kontak),
         no_wa = ?,
         nama_pemilik_wa = ?,
-        catatan_bidan = COALESCE(?, catatan_bidan),
+        catatan_bidan = ?,
         updated_at = datetime('now')
     WHERE id = ?
   `).bind(
     nik,
-    body.nama_lengkap ?? null,
-    body.tgl_lahir ?? null,
-    body.nama_suami ?? null,
+    noKk,
+    body.nama_lengkap ? String(body.nama_lengkap).trim() : null,
+    body.tgl_lahir || null,
+    body.nama_suami !== undefined ? (String(body.nama_suami).trim() || null) : existing.nama_suami,
     body.posyandu_id ? Number(body.posyandu_id) : null,
-    body.dusun ?? null,
-    body.rt ?? null,
-    body.rw ?? null,
-    body.gol_darah ?? null,
-    body.tipe_kontak ?? null,
-    body.no_wa !== undefined ? (body.no_wa || null) : existing.no_wa,
-    body.nama_pemilik_wa !== undefined ? (body.nama_pemilik_wa || null) : existing.nama_pemilik_wa,
-    body.catatan_bidan ?? null,
+    body.dusun !== undefined ? (String(body.dusun).trim() || null) : existing.dusun,
+    body.rt !== undefined ? (String(body.rt).trim() || null) : existing.rt,
+    body.rw !== undefined ? (String(body.rw).trim() || null) : existing.rw,
+    body.gol_darah || null,
+    body.tipe_kontak || null,
+    body.no_wa !== undefined ? (String(body.no_wa).trim() || null) : existing.no_wa,
+    body.nama_pemilik_wa !== undefined ? (String(body.nama_pemilik_wa).trim() || null) : existing.nama_pemilik_wa,
+    body.catatan_bidan !== undefined ? (String(body.catatan_bidan).trim() || null) : existing.catatan_bidan,
     ibuId
   ).run();
 
   if (body.hpht) {
     const activeK = await env.DB.prepare("SELECT id FROM kehamilan WHERE ibu_id = ? AND status_aktif = 1").bind(ibuId).first();
     const hpl = calcHPL(body.hpht);
+    const gVal = body.kehamilan_ke !== undefined && body.kehamilan_ke !== "" ? Number(body.kehamilan_ke) : null;
+    const pVal = body.paritas !== undefined && body.paritas !== "" ? Number(body.paritas) : null;
+    const aVal = body.abortus !== undefined && body.abortus !== "" ? Number(body.abortus) : null;
     if (activeK) {
-      await env.DB.prepare("UPDATE kehamilan SET hpht = ?, hpl = ?, updated_at = datetime('now') WHERE id = ?")
-        .bind(body.hpht, hpl, activeK.id).run();
+      await env.DB.prepare(`
+        UPDATE kehamilan
+        SET hpht = ?,
+            hpl = ?,
+            kehamilan_ke = COALESCE(?, kehamilan_ke),
+            paritas = COALESCE(?, paritas),
+            abortus = COALESCE(?, abortus),
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).bind(body.hpht, hpl, gVal, pVal, aVal, activeK.id).run();
     } else {
-      await env.DB.prepare("INSERT INTO kehamilan (ibu_id, desa_id, kehamilan_ke, hpht, hpl, status_aktif) VALUES (?, ?, ?, ?, ?, 1)")
-        .bind(ibuId, existing.desa_id, Number(body.kehamilan_ke || 1), body.hpht, hpl).run();
+      await env.DB.prepare("INSERT INTO kehamilan (ibu_id, desa_id, kehamilan_ke, paritas, abortus, hpht, hpl, status_aktif) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
+        .bind(ibuId, existing.desa_id, gVal || 1, pVal ?? 0, aVal ?? 0, body.hpht, hpl).run();
       await env.DB.prepare("UPDATE ibu SET status_kia = 'hamil' WHERE id = ?").bind(ibuId).run();
     }
   }

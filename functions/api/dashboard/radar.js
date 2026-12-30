@@ -1,5 +1,5 @@
 import { jsonResponse, requireRoles } from "../../_lib/auth.js";
-import { addDays, calcUsiaKehamilanMinggu, getKategoriK, parseKMonitor, todayISO } from "../../_lib/clinical.js";
+import { addDays, calcUsiaBulan, calcUsiaKehamilanMinggu, getKategoriK, parseKMonitor, todayISO } from "../../_lib/clinical.js";
 import { resolveTenantDesaId } from "../../_lib/db.js";
 
 export async function onRequestGet({ request, data, env }) {
@@ -71,6 +71,27 @@ export async function onRequestGet({ request, data, env }) {
   const kpiBalita = await env.DB.prepare(`SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a WHERE a.status_aktif = 1 ${balitaScopeSql}`).bind(...balitaParams).first();
   const kpiLahir = await env.DB.prepare(`SELECT COUNT(*) AS c FROM anak a WHERE a.status_aktif = 1 AND substr(a.tgl_lahir, 1, 7) = ? ${balitaScopeSql}`).bind(currentYM, ...balitaParams).first();
 
+  const balitaChartRes = await env.DB.prepare(`
+    SELECT a.tgl_lahir, a.jenis_kelamin, a.is_stunting_alert
+    FROM anak a
+    WHERE a.status_aktif = 1 AND a.status_meninggal = 0 ${balitaScopeSql}
+  `).bind(...balitaParams).all();
+  const chartBalitaUmur = { u0_5: 0, u6_11: 0, u12_23: 0, u24_59: 0, u60_plus: 0 };
+  const chartBalitaJk = { L: 0, P: 0 };
+  const chartBalitaGizi = { normal: 0, pantauan: 0 };
+  for (const b of balitaChartRes.results || []) {
+    const u = calcUsiaBulan(b.tgl_lahir, today);
+    if (u <= 5) chartBalitaUmur.u0_5++;
+    else if (u <= 11) chartBalitaUmur.u6_11++;
+    else if (u <= 23) chartBalitaUmur.u12_23++;
+    else if (u <= 59) chartBalitaUmur.u24_59++;
+    else chartBalitaUmur.u60_plus++;
+    if (b.jenis_kelamin === "P") chartBalitaJk.P++;
+    else chartBalitaJk.L++;
+    if (Number(b.is_stunting_alert) === 1) chartBalitaGizi.pantauan++;
+    else chartBalitaGizi.normal++;
+  }
+
   const keluhanRows = await env.DB.prepare(`
     SELECT kw.*, i.nama_lengkap, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa, p.nama_kader_pj, p.no_wa_kader
     FROM keluhan_warga kw JOIN ibu i ON i.id = kw.ibu_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
@@ -130,7 +151,17 @@ export async function onRequestGet({ request, data, env }) {
       menunggu_verifikasi: Number(kpiVerif?.c || 0), balita_aktif: Number(kpiBalita?.c || 0), balita_meninggal: Number(kpiBalita?.meninggal || 0),
       lahir_bulan_ini: Number(kpiLahir?.c || 0), bulan_ini: currentYM,
     },
-    charts: { kategori_k: chart_k, kondisi: { aman: amanCount, resti: restiCount }, k1_k5: { k1_total: k1Total, k1_lengkap: k1Lengkap, k5_total: k5Total, k5_lengkap: k5Lengkap } },
+    charts: {
+      kategori_k: chart_k,
+      kondisi: { aman: amanCount, resti: restiCount },
+      k1_k5: { k1_total: k1Total, k1_lengkap: k1Lengkap, k5_total: k5Total, k5_lengkap: k5Lengkap },
+      balita: {
+        kelompok_umur: chartBalitaUmur,
+        jk: chartBalitaJk,
+        gizi: chartBalitaGizi,
+        total: (balitaChartRes.results || []).length,
+      },
+    },
     filtered_bumil: filteredBumil.slice(0, 50),
     zona_merah: { risti_hpl: filteredBumil.filter((b) => b.is_resti_efektif === 1).slice(0, 50), keluhan: keluhanRows.results || [] },
     zona_kuning: zonaKuning,

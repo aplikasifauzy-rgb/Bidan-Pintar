@@ -22,11 +22,23 @@ export async function onRequestPut({ params, request, data, env }) {
   if (body.action === "update_profil") {
     const namaBaru = String(body.nama_anak || "").trim();
     if (!namaBaru) return jsonResponse({ error: "Nama anak wajib diisi." }, 400);
+    const isStaff = ["super_admin", "bidan_desa"].includes(data.session.role);
+    const tglLahirBaru = isStaff && body.tgl_lahir && /^\d{4}-\d{2}-\d{2}$/.test(String(body.tgl_lahir).trim())
+      ? String(body.tgl_lahir).trim()
+      : null;
+    const posBaru = isStaff && body.posyandu_id !== undefined
+      ? (body.posyandu_id ? Number(body.posyandu_id) : null)
+      : undefined;
+    const nikAnakClean = body.nik_anak !== undefined
+      ? (String(body.nik_anak).replace(/\D/g, "") || null)
+      : anak.nik_anak;
     await env.DB.prepare(`
       UPDATE anak
       SET nama_anak = ?,
           jenis_kelamin = COALESCE(?, jenis_kelamin),
-          nik_anak = COALESCE(?, nik_anak),
+          tgl_lahir = COALESCE(?, tgl_lahir),
+          posyandu_id = ?,
+          nik_anak = ?,
           bb_lahir_kg = COALESCE(?, bb_lahir_kg),
           pb_lahir_cm = COALESCE(?, pb_lahir_cm),
           lk_lahir_cm = COALESCE(?, lk_lahir_cm),
@@ -35,13 +47,15 @@ export async function onRequestPut({ params, request, data, env }) {
     `).bind(
       namaBaru,
       body.jenis_kelamin === "P" ? "P" : (body.jenis_kelamin === "L" ? "L" : null),
-      body.nik_anak ? String(body.nik_anak).replace(/\D/g, "") : null,
-      body.bb_lahir_kg ? Number(body.bb_lahir_kg) : null,
-      body.pb_lahir_cm ? Number(body.pb_lahir_cm) : null,
-      body.lk_lahir_cm ? Number(body.lk_lahir_cm) : null,
+      tglLahirBaru,
+      posBaru !== undefined ? posBaru : anak.posyandu_id,
+      nikAnakClean,
+      body.bb_lahir_kg !== undefined && body.bb_lahir_kg !== "" ? Number(body.bb_lahir_kg) : null,
+      body.pb_lahir_cm !== undefined && body.pb_lahir_cm !== "" ? Number(body.pb_lahir_cm) : null,
+      body.lk_lahir_cm !== undefined && body.lk_lahir_cm !== "" ? Number(body.lk_lahir_cm) : null,
       anakId
     ).run();
-    return jsonResponse({ ok: true, message: `Data bayi "${namaBaru}" berhasil diperbarui.` });
+    return jsonResponse({ ok: true, message: `Data balita "${namaBaru}" berhasil diperbarui.` });
   }
 
   if (body.action === "catat_meninggal") {

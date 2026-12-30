@@ -195,7 +195,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
       if (filterDesaId && String(b.desa_id || "") !== filterDesaId) return false;
       if (filterPosId && String(b.posyandu_id || "") !== filterPosId) return false;
       if (!q) return true;
-      const hay = `${b.nama_anak} ${b.nama_ibu} ${b.kode_qr} ${b.dusun || ""} ${b.nama_posyandu || ""}`.toLowerCase();
+      const hay = `${b.nama_anak} ${b.nama_ibu} ${b.nik_ibu || ""} ${b.nik_anak || ""} ${b.kode_qr} ${b.dusun || ""} ${b.nama_posyandu || ""}`.toLowerCase();
       return hay.includes(q.toLowerCase());
     });
 
@@ -218,6 +218,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
                 <div>
                   <strong>${esc(b.nama_anak)}</strong> (${b.jenis_kelamin}) • Usia <strong>${b.usia_bulan} bln</strong>
                   <div style="font-size:0.84rem; color:var(--text-muted);">Ibu ${esc(b.nama_ibu)} (${esc(b.kode_qr)}) • ${esc(b.nama_posyandu || b.dusun || "-")}</div>
+                  <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">NIK Ibu: ${b.nik_ibu ? `<strong>${esc(b.nik_ibu)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}</div>
                   <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
                     <span class="badge badge-navy">Imunisasi: ${doneIm}/${totIm}</span>
                     ${isDead
@@ -228,6 +229,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
               </div>
               <div class="record-card-actions">
                 ${!isDead ? `<button class="btn btn-primary btn-sm btn-anak-imun" data-id="${b.id}"><i data-lucide="syringe"></i> Imunisasi (Klaim / WA)</button>` : ""}
+                ${canManageMaster ? `<button class="btn btn-outline btn-sm btn-anak-edit" data-id="${b.id}"><i data-lucide="pencil"></i> Edit Profil Balita</button>` : ""}
                 ${!isDead && canManageMaster ? `<button class="btn btn-outline btn-sm btn-anak-meninggal" data-id="${b.id}" data-nama="${esc(b.nama_anak)}">Catat Meninggal</button>` : ""}
                 ${canManageMaster ? `<button class="btn btn-danger btn-sm btn-anak-hapus" data-id="${b.id}" data-nama="${esc(b.nama_anak)}" data-usia="${b.usia_bulan}"><i data-lucide="trash-2"></i> Hapus</button>` : ""}
               </div>
@@ -240,6 +242,42 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
 
     box.querySelectorAll(".btn-anak-imun").forEach((btn) => {
       btn.onclick = () => openImunisasiAnakModal(Number(btn.dataset.id), user, () => fetchAndCache(true));
+    });
+    box.querySelectorAll(".btn-anak-edit").forEach((btn) => {
+      btn.onclick = () => {
+        const child = cachedList.find((x) => Number(x.id) === Number(btn.dataset.id));
+        if (!child) return;
+        const posOpts = allPosyanduList.filter((p) => !child.desa_id || Number(p.desa_id) === Number(child.desa_id));
+        openModal(`Edit Profil Balita — ${child.nama_anak}`, `
+          <form id="form-bidan-edit-anak" class="form-grid cols-2">
+            <div class="form-group" style="grid-column:1 / -1;"><label>Nama Lengkap Bayi / Balita *</label><input name="nama_anak" class="form-control" required value="${esc(child.nama_anak)}" /></div>
+            <div class="form-group"><label>Jenis Kelamin *</label><select name="jenis_kelamin" class="form-control"><option value="L" ${child.jenis_kelamin === "L" ? "selected" : ""}>Laki-laki</option><option value="P" ${child.jenis_kelamin === "P" ? "selected" : ""}>Perempuan</option></select></div>
+            <div class="form-group"><label>Tanggal Lahir *</label><input name="tgl_lahir" type="date" class="form-control" required value="${esc((child.tgl_lahir || "").slice(0, 10))}" /></div>
+            <div class="form-group"><label>NIK Anak (opsional)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" value="${esc(child.nik_anak || "")}" placeholder="16 digit" /></div>
+            <div class="form-group">
+              <label>Posyandu Wilayah</label>
+              <select name="posyandu_id" class="form-control">
+                <option value="">-- Pilih Posyandu --</option>
+                ${posOpts.map((p) => `<option value="${p.id}" ${Number(child.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-group"><label>BB Lahir (kg)</label><input name="bb_lahir_kg" type="number" step="0.05" class="form-control" value="${child.bb_lahir_kg ?? ""}" /></div>
+            <div class="form-group"><label>PB Lahir (cm)</label><input name="pb_lahir_cm" type="number" step="0.1" class="form-control" value="${child.pb_lahir_cm ?? ""}" /></div>
+            <div class="form-group" style="grid-column:1 / -1;"><label>LK Lahir (cm)</label><input name="lk_lahir_cm" type="number" step="0.1" class="form-control" value="${child.lk_lahir_cm ?? ""}" /></div>
+            <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block"><i data-lucide="save"></i> Simpan Profil Balita</button></div>
+          </form>
+        `);
+        document.getElementById("form-bidan-edit-anak").onsubmit = async (e) => {
+          e.preventDefault();
+          const body = { action: "update_profil", ...Object.fromEntries(new FormData(e.target).entries()) };
+          try {
+            const res = await apiFetch(`/api/balita/${child.id}`, { method: "PUT", body });
+            showToast(res.message, "success");
+            closeModal();
+            fetchAndCache(true);
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
     });
     box.querySelectorAll(".btn-anak-meninggal").forEach((btn) => {
       btn.onclick = () => {

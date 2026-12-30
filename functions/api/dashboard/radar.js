@@ -11,12 +11,19 @@ export async function onRequestGet({ request, data, env }) {
   const posyanduId = data.session.role === "kader_posyandu"
     ? Number(data.session.posyandu_id || 0)
     : Number(url.searchParams.get("posyandu_id") || 0);
-  const kategoriKFilter = (url.searchParams.get("kategori_k") || "").toUpperCase();
-  const statusFilter = (url.searchParams.get("status_filter") || "all").toLowerCase();
+  const bulanParam = (url.searchParams.get("bulan") || "all").trim();
+  const tahunParam = (url.searchParams.get("tahun") || "all").trim();
 
   const today = todayISO();
+  const currentYM = today.slice(0, 7);
   const plus7 = addDays(today, 7);
   const plus14 = addDays(today, 14);
+
+  const hasBulan = bulanParam !== "" && bulanParam !== "all";
+  const hasTahun = tahunParam !== "" && tahunParam !== "all";
+  const ymFilter = hasBulan && hasTahun
+    ? `${tahunParam}-${String(bulanParam).padStart(2, "0")}`
+    : null;
 
   const filters = ["i.status_meninggal = 0"];
   const scopeParams = [];
@@ -50,26 +57,84 @@ export async function onRequestGet({ request, data, env }) {
     return { ...r, usia_kehamilan_minggu: uk, kategori_k: katK, k_monitor: km, is_resti_efektif: isResti ? 1 : 0 };
   });
 
+  // Jika bulan dipilih, hitung K1-K6 berdasarkan kehamilan aktif yang punya ANC pada periode tersebut (fallback ke semua jika belum ada ANC di bulan tsb)
+  let bumilForK = allBumil;
+  let kMode = "kohort_aktif";
+  if (ymFilter) {
+    const ancIdsRes = await env.DB.prepare(`
+      SELECT DISTINCT kehamilan_id FROM anc WHERE substr(tgl_periksa, 1, 7) = ?
+    `).bind(ymFilter).all();
+    const idSet = new Set((ancIdsRes.results || []).map((x) => Number(x.kehamilan_id)));
+    const matched = allBumil.filter((b) => idSet.has(Number(b.kehamilan_id)));
+    if (matched.length > 0) {
+      bumilForK = matched;
+      kMode = "anc_bulan";
+    } else {
+      bumilForK = [];
+      kMode = "anc_bulan_kosong";
+    }
+  } else if (hasTahun) {
+    const ancIdsRes = await env.DB.prepare(`
+      SELECT DISTINCT kehamilan_id FROM anc WHERE substr(tgl_periksa, 1, 4) = ?
+    `).bind(tahunParam).all();
+    const idSet = new Set((ancIdsRes.results || []).map((x) => Number(x.kehamilan_id)));
+    bumilForK = allBumil.filter((b) => idSet.has(Number(b.kehamilan_id)));
+    kMode = "anc_tahun";
+  }
+
   const chart_k = { K1: 0, K2: 0, K3: 0, K4: 0, K5: 0, K6: 0 };
+  const k_lists = { K1: [], K2: [], K3: [], K4: [], K5: [], K6: [] };
   let restiCount = 0, amanCount = 0;
   let k1Total = 0, k1Lengkap = 0, k5Total = 0, k5Lengkap = 0;
 
   for (const b of allBumil) {
-    if (chart_k[b.kategori_k] !== undefined) chart_k[b.kategori_k]++;
     if (b.is_resti_efektif) restiCount++; else amanCount++;
     if (b.kategori_k === "K1") { k1Total++; if (b.k_monitor.K1.puskes && b.k_monitor.K1.lab && b.k_monitor.K1.usg) k1Lengkap++; }
     if (b.kategori_k === "K5") { k5Total++; if (b.k_monitor.K5.puskes && b.k_monitor.K5.lab && b.k_monitor.K5.usg) k5Lengkap++; }
   }
+  for (const b of bumilForK) {
+    if (chart_k[b.kategori_k] !== undefined) {
+      chart_k[b.kategori_k]++;
+      k_lists[b.kategori_k].push({
+        ibu_id: b.ibu_id,
+        kode_qr: b.kode_qr,
+        nama_lengkap: b.nama_lengkap,
+        nama_posyandu: b.nama_posyandu || b.dusun || "-",
+        usia_kehamilan_minggu: b.usia_kehamilan_minggu,
+        is_risti: b.is_resti_efektif,
+      });
+    }
+  }
 
-  let filteredBumil = allBumil;
-  if (kategoriKFilter) filteredBumil = filteredBumil.filter((b) => b.kategori_k === kategoriKFilter);
-  if (statusFilter === "resti") filteredBumil = filteredBumil.filter((b) => b.is_resti_efektif === 1);
-  else if (statusFilter === "menunggu") filteredBumil = filteredBumil.filter((b) => b.status_verifikasi === "menunggu");
-
-  const currentYM = today.slice(0, 7);
   const kpiVerif = await env.DB.prepare(`SELECT COUNT(*) AS c FROM ibu i WHERE i.status_aktif = 1 AND i.status_verifikasi = 'menunggu' ${scopeSql}`).bind(...scopeParams).first();
   const kpiBalita = await env.DB.prepare(`SELECT COUNT(*) AS c, SUM(CASE WHEN a.status_meninggal = 1 THEN 1 ELSE 0 END) AS meninggal FROM anak a WHERE a.status_aktif = 1 ${balitaScopeSql}`).bind(...balitaParams).first();
-  const kpiLahir = await env.DB.prepare(`SELECT COUNT(*) AS c FROM anak a WHERE a.status_aktif = 1 AND substr(a.tgl_lahir, 1, 7) = ? ${balitaScopeSql}`).bind(currentYM, ...balitaParams).first();
+  const kpiNifas = await env.DB.prepare(`SELECT COUNT(DISTINCT n.ibu_id) AS c FROM nifas n JOIN ibu i ON i.id = n.ibu_id WHERE n.status_kunjungan = 'terjadwal' AND i.status_aktif = 1 ${scopeSql}`).bind(...scopeParams).first();
+
+  const lahirWhere = ["a.status_aktif = 1"];
+  const lahirParams = [];
+  if (desaId) { lahirWhere.push("a.desa_id = ?"); lahirParams.push(desaId); }
+  if (posyanduId) { lahirWhere.push("a.posyandu_id = ?"); lahirParams.push(posyanduId); }
+  if (ymFilter) {
+    lahirWhere.push("substr(a.tgl_lahir, 1, 7) = ?");
+    lahirParams.push(ymFilter);
+  } else if (hasTahun) {
+    lahirWhere.push("substr(a.tgl_lahir, 1, 4) = ?");
+    lahirParams.push(tahunParam);
+  } else {
+    lahirWhere.push("substr(a.tgl_lahir, 1, 7) = ?");
+    lahirParams.push(currentYM);
+  }
+  const kpiLahir = await env.DB.prepare(`SELECT COUNT(*) AS c FROM anak a WHERE ${lahirWhere.join(" AND ")}`).bind(...lahirParams).first();
+
+  const konfRes = await env.DB.prepare(`
+    SELECT lkw.*, i.nama_lengkap AS nama_ibu, i.kode_qr, i.nik AS nik_ibu, i.dusun, p.nama_posyandu
+    FROM laporan_kelahiran_warga lkw
+    JOIN ibu i ON i.id = lkw.ibu_id
+    LEFT JOIN posyandu p ON p.id = lkw.posyandu_id
+    WHERE lkw.status = 'menunggu_konfirmasi' ${scopeSql}
+    ORDER BY lkw.created_at DESC LIMIT 30
+  `).bind(...scopeParams).all();
+  const konfirmasiKelahiran = konfRes.results || [];
 
   const balitaChartRes = await env.DB.prepare(`
     SELECT a.tgl_lahir, a.jenis_kelamin, a.is_stunting_alert
@@ -118,7 +183,7 @@ export async function onRequestGet({ request, data, env }) {
     ORDER BY im.tgl_jadwal ASC LIMIT 30
   `).bind(plus7, ...scopeParams).all();
 
-  const kontrolRows = filteredBumil
+  const kontrolRows = allBumil
     .filter((b) => b.jadwal_kontrol_berikutnya && b.jadwal_kontrol_berikutnya <= plus7)
     .map((b) => ({
       ibu_id: b.ibu_id, kode_qr: b.kode_qr, nama_lengkap: b.nama_lengkap, dusun: b.dusun,
@@ -146,13 +211,22 @@ export async function onRequestGet({ request, data, env }) {
 
   return jsonResponse({
     today,
+    periode: { bulan: bulanParam, tahun: tahunParam, ym: ymFilter, k_mode: kMode },
     kpi: {
-      ibu_hamil_aktif: allBumil.length, ibu_resti: restiCount, ibu_risti: restiCount,
-      menunggu_verifikasi: Number(kpiVerif?.c || 0), balita_aktif: Number(kpiBalita?.c || 0), balita_meninggal: Number(kpiBalita?.meninggal || 0),
-      lahir_bulan_ini: Number(kpiLahir?.c || 0), bulan_ini: currentYM,
+      ibu_hamil_aktif: allBumil.length,
+      ibu_resti: restiCount,
+      ibu_risti: restiCount,
+      menunggu_verifikasi: Number(kpiVerif?.c || 0),
+      nifas_aktif: Number(kpiNifas?.c || 0),
+      balita_aktif: Number(kpiBalita?.c || 0),
+      balita_meninggal: Number(kpiBalita?.meninggal || 0),
+      lahir_bulan_ini: Number(kpiLahir?.c || 0),
+      konfirmasi_lahir: konfirmasiKelahiran.length,
+      bulan_ini: currentYM,
     },
     charts: {
       kategori_k: chart_k,
+      k_lists,
       kondisi: { aman: amanCount, resti: restiCount },
       k1_k5: { k1_total: k1Total, k1_lengkap: k1Lengkap, k5_total: k5Total, k5_lengkap: k5Lengkap },
       balita: {
@@ -162,8 +236,8 @@ export async function onRequestGet({ request, data, env }) {
         total: (balitaChartRes.results || []).length,
       },
     },
-    filtered_bumil: filteredBumil.slice(0, 50),
-    zona_merah: { risti_hpl: filteredBumil.filter((b) => b.is_resti_efektif === 1).slice(0, 50), keluhan: keluhanRows.results || [] },
+    konfirmasi_kelahiran: konfirmasiKelahiran,
+    zona_merah: { risti_hpl: allBumil.filter((b) => b.is_resti_efektif === 1).slice(0, 50), keluhan: keluhanRows.results || [] },
     zona_kuning: zonaKuning,
     imunisasi_jatuh_tempo: imunRows.results || [],
     titip_pesan_kader: Array.from(titipMap.values()),

@@ -155,7 +155,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         ${canManageMaster ? `<button id="btn-master-imun" class="btn btn-accent btn-sm"><i data-lucide="syringe"></i> Atur Master Imunisasi</button>` : ""}
         <button id="btn-balita-scan" class="btn btn-outline btn-sm"><i data-lucide="qr-code"></i> Scan QR</button>
-        <button id="btn-balita-daftar" class="btn btn-primary btn-sm"><i data-lucide="baby"></i> + Daftar Balita</button>
+        
         <button id="btn-balita-excel" class="btn btn-excel btn-sm"><i data-lucide="file-spreadsheet"></i> Excel</button>
       </div>
     </div>
@@ -371,7 +371,6 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
   }
   const btnMaster = document.getElementById("btn-master-imun");
   if (btnMaster) btnMaster.onclick = () => openMasterImunisasiModal(user, () => fetchAndCache(true));
-  document.getElementById("btn-balita-daftar").onclick = () => openDaftarKilatModal(user, () => fetchAndCache(true), "balita");
   document.getElementById("btn-balita-scan").onclick = () => {
     openQrScannerModal((kode) => {
       document.getElementById("balita-search").value = kode;

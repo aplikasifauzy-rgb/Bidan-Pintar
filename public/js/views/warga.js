@@ -14,8 +14,13 @@ const K_LABELS = [
 export async function renderWargaView(container) {
   container.innerHTML = `<div class="card">Memuat Buku KIA Digital Anda...</div>`;
   try {
-    const data = await apiFetch("/api/dashboard/warga");
+    const [data, lahirRes] = await Promise.all([
+      apiFetch("/api/dashboard/warga"),
+      apiFetch("/api/kelahiran").catch(() => ({ data: [] })),
+    ]);
     const { ibu, kehamilan_aktif: hamil, anc, nifas, anak, keluhan } = data;
+    const laporanLahir = lahirRes.data || [];
+    const hasPendingLahir = laporanLahir.some((x) => x.status === "menunggu_konfirmasi");
     const waBidan = buildWaLink(
       ibu.no_wa_bidan,
       `Assalamu'alaikum Ibu Bidan ${ibu.nama_bidan_pj || ""}, saya Ibu ${ibu.nama_lengkap} (${ibu.kode_qr}) ingin berkonsultasi mengenai KIA.`
@@ -39,6 +44,11 @@ export async function renderWargaView(container) {
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${hamil && !hasPendingLahir ? `
+              <button id="btn-lapor-kelahiran" class="btn btn-excel">
+                <i data-lucide="baby"></i> Lapor Kelahiran
+              </button>
+            ` : ""}
             <button id="btn-lapor-keluhan" class="btn btn-accent">
               <i data-lucide="message-square-warning"></i> Lapor Keluhan
             </button>
@@ -196,6 +206,28 @@ export async function renderWargaView(container) {
         </div>
       ` : ""}
 
+      ${laporanLahir.length > 0 ? `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="baby"></i></span> Status Laporan Kelahiran Mandiri</h3>
+          </div>
+          <div class="mobile-card-list">
+            ${laporanLahir.map((l) => `
+              <div class="record-card ${l.status === "menunggu_konfirmasi" ? "kuning" : ""}">
+                <div class="record-card-top">
+                  <div>
+                    <strong>${esc(l.nama_anak || "Bayi")}</strong> (${esc(l.jenis_kelamin)}) • Lahir <strong>${fmtDate(l.tgl_persalinan)}</strong>
+                    <div style="font-size:0.84rem; color:var(--text-muted);">${esc(l.cara_persalinan)} • ${esc(l.tempat_persalinan || "-")}</div>
+                  </div>
+                  <span class="badge ${l.status === "dikonfirmasi" ? "badge-green" : (l.status === "ditolak" ? "badge-red" : "badge-gold")}">${l.status === "menunggu_konfirmasi" ? "Menunggu Konfirmasi Bidan" : esc(l.status)}</span>
+                </div>
+                ${l.catatan_bidan ? `<div style="font-size:0.84rem; color:var(--navy);">Catatan Bidan: ${esc(l.catatan_bidan)}</div>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
       <div class="card">
         <div class="card-header">
           <h3 class="card-title"><span class="icon-badge red"><i data-lucide="bell-ring"></i></span> Riwayat Laporan Keluhan Saya</h3>
@@ -254,6 +286,43 @@ export async function renderWargaView(container) {
         if (child) openKmsModal(child, child.penimbangan || []);
       };
     });
+
+    const btnLaporLahir = document.getElementById("btn-lapor-kelahiran");
+    if (btnLaporLahir) {
+      btnLaporLahir.onclick = () => {
+        openModal("Laporkan Kelahiran Mandiri (Konfirmasi Bidan)", `
+          <div class="alert alert-gold">
+            <i data-lucide="info"></i>
+            <div>Setelah Bidan Desa mengonfirmasi, kehamilan aktif otomatis ditutup, status ibu berubah ke <strong>Nifas (KF1–KF4)</strong>, dan profil bayi + jadwal imunisasi aktif.</div>
+          </div>
+          <form id="form-lapor-kelahiran" class="form-grid cols-2">
+            <div class="form-group"><label>Tanggal Lahir / Persalinan *</label><input name="tgl_persalinan" type="date" class="form-control" value="${esc(hamil?.hpl || "")}" required /></div>
+            <div class="form-group"><label>Jam Lahir (opsional)</label><input name="jam_persalinan" type="time" class="form-control" /></div>
+            <div class="form-group"><label>Nama Bayi (opsional)</label><input name="nama_anak" class="form-control" placeholder="Kosongkan = Bayi Ibu ..." /></div>
+            <div class="form-group"><label>Jenis Kelamin *</label><select name="jenis_kelamin" class="form-control"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
+            <div class="form-group"><label>NIK Anak (opsional, 16 digit)</label><input name="nik_anak" class="form-control" inputmode="numeric" maxlength="16" placeholder="16 digit" /></div>
+            <div class="form-group"><label>Cara Persalinan</label><select name="cara_persalinan" class="form-control"><option>Normal</option><option>SC (Caesar)</option><option>Vakum</option></select></div>
+            <div class="form-group"><label>Tempat Persalinan</label><input name="tempat_persalinan" class="form-control" value="PMB / Puskesmas" /></div>
+            <div class="form-group"><label>BB Lahir (kg)</label><input name="bb_lahir_kg" type="number" step="0.05" class="form-control" placeholder="3.1" /></div>
+            <div class="form-group"><label>PB Lahir (cm)</label><input name="pb_lahir_cm" type="number" step="0.1" class="form-control" placeholder="49.0" /></div>
+            <div class="form-group"><label>LK Lahir (cm)</label><input name="lk_lahir_cm" type="number" step="0.1" class="form-control" placeholder="34.0" /></div>
+            <div class="form-group" style="grid-column:1 / -1;"><label><input type="checkbox" name="hb0_diberikan" /> Imunisasi HB0 sudah diberikan</label></div>
+            <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block"><i data-lucide="send"></i> Kirim Laporan Kelahiran</button></div>
+          </form>
+        `);
+        document.getElementById("form-lapor-kelahiran").onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const body = { ...Object.fromEntries(fd.entries()), hb0_diberikan: fd.get("hb0_diberikan") ? 1 : 0 };
+          try {
+            const res = await apiFetch("/api/kelahiran", { method: "POST", body });
+            showToast(res.message, "success");
+            closeModal();
+            renderWargaView(container);
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    }
 
     document.getElementById("btn-lapor-keluhan").onclick = () => {
       openModal("Kirim Laporan Keluhan ke Bidan Desa", `

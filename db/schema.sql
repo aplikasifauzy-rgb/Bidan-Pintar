@@ -332,3 +332,36 @@ CREATE TABLE IF NOT EXISTS app_links (
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_app_links_kat ON app_links(kategori, aktif, urutan);
+CREATE TABLE IF NOT EXISTS laporan_kelahiran_warga (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ibu_id INTEGER NOT NULL,
+    kehamilan_id INTEGER,
+    desa_id INTEGER NOT NULL,
+    posyandu_id INTEGER,
+    tgl_persalinan TEXT NOT NULL,
+    jam_persalinan TEXT,
+    cara_persalinan TEXT NOT NULL DEFAULT 'Normal',
+    penolong TEXT DEFAULT 'Bidan',
+    tempat_persalinan TEXT DEFAULT 'PMB / Puskesmas',
+    keadaan_ibu TEXT DEFAULT 'Sehat',
+    komplikasi TEXT,
+    umur_kehamilan_lahir_mg INTEGER,
+    tempat_shk TEXT,
+    nama_anak TEXT,
+    jenis_kelamin TEXT NOT NULL DEFAULT 'L',
+    nik_anak TEXT,
+    bb_lahir_kg REAL,
+    pb_lahir_cm REAL,
+    lk_lahir_cm REAL,
+    imd INTEGER DEFAULT 1,
+    hb0_diberikan INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'menunggu_konfirmasi' CHECK (status IN ('menunggu_konfirmasi', 'dikonfirmasi', 'ditolak')),
+    catatan_bidan TEXT,
+    dikonfirmasi_oleh INTEGER,
+    dikonfirmasi_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (ibu_id) REFERENCES ibu(id) ON DELETE CASCADE,
+    FOREIGN KEY (desa_id) REFERENCES desa(id)
+);
+CREATE INDEX IF NOT EXISTS idx_lkw_desa_status ON laporan_kelahiran_warga(desa_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_lkw_ibu ON laporan_kelahiran_warga(ibu_id, status);

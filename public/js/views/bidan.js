@@ -33,7 +33,7 @@ let radarChartBalita = null;
 // ============================================================================
 // A. DASHBOARD BIDAN INTERAKTIF (RAMAH BIDAN AWAM / SEPUH + FILTER + DIAGRAM)
 // ============================================================================
-export async function renderRadarView(container, user) {
+export async function renderRadarView(container, user, { onNavigate } = {}) {
   let posyanduList = [];
   if (user.role !== "kader_posyandu") {
     try {
@@ -44,6 +44,9 @@ export async function renderRadarView(container, user) {
 
   let filterState = {
     posyandu_id: user.role === "kader_posyandu" ? String(user.posyandu_id || "") : "",
+    bulan: "all",
+    tahun: "all",
+    selectedK: "",
   };
 
   container.innerHTML = `
@@ -66,21 +69,39 @@ export async function renderRadarView(container, user) {
       </div>
     </div>
 
-    <!-- PANEL FILTER INTERAKTIF (RINGKAS: PILIH POSYANDU) -->
-    ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
-      <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
-        <div style="font-weight:800; color:var(--navy); margin-bottom:10px; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
-          <i data-lucide="sliders-horizontal"></i> Saring Tampilan Data
+    <!-- PANEL FILTER RADAR: POSYANDU, BULAN, TAHUN -->
+    <div class="card" style="background:var(--gold-soft); border-color:var(--gold-border);">
+      <div style="font-weight:800; color:var(--navy); margin-bottom:10px; font-size:0.98rem; display:flex; align-items:center; gap:8px;">
+        <i data-lucide="sliders-horizontal"></i> Saring Tampilan Data
+      </div>
+      <div class="kohort-filters">
+        ${user.role !== "kader_posyandu" && posyanduList.length > 0 ? `
+          <div class="form-group">
+            <label for="radar-filter-pos">Posyandu</label>
+            <select id="radar-filter-pos" class="form-control">
+              <option value="">Semua Posyandu</option>
+              ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+            </select>
+          </div>
+        ` : ""}
+        <div class="form-group">
+          <label for="radar-filter-bulan">Bulan</label>
+          <select id="radar-filter-bulan" class="form-control">
+            <option value="all" selected>Semua Bulan</option>
+            ${["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"].map((nb, i) => `<option value="${String(i + 1).padStart(2, "0")}">${nb}</option>`).join("")}
+          </select>
         </div>
-        <div class="form-group" style="max-width:420px;">
-          <label for="radar-filter-pos">Pilih Posyandu</label>
-          <select id="radar-filter-pos" class="form-control">
-            <option value="">Semua Posyandu</option>
-            ${posyanduList.map((p) => `<option value="${p.id}">${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
+        <div class="form-group">
+          <label for="radar-filter-tahun">Tahun</label>
+          <select id="radar-filter-tahun" class="form-control">
+            <option value="all" selected>Semua Tahun</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+            <option value="2025">2025</option>
           </select>
         </div>
       </div>
-    ` : ""}
+    </div>
 
     <div id="radar-dynamic-content">
       <div class="card">Memuat data &amp; diagram pemantauan...</div>
@@ -105,38 +126,114 @@ export async function renderRadarView(container, user) {
     try {
       const qs = new URLSearchParams({
         ...(filterState.posyandu_id ? { posyandu_id: filterState.posyandu_id } : {}),
+        bulan: filterState.bulan,
+        tahun: filterState.tahun,
       });
       const data = await apiFetch(`/api/dashboard/radar?${qs}`);
-      const { kpi, charts, zona_merah, zona_kuning, imunisasi_jatuh_tempo, titip_pesan_kader } = data;
+      const { kpi, charts, periode, konfirmasi_kelahiran = [], zona_merah, zona_kuning, imunisasi_jatuh_tempo, titip_pesan_kader } = data;
+      const kLists = charts?.k_lists || { K1: [], K2: [], K3: [], K4: [], K5: [], K6: [] };
       const ck = charts?.kategori_k || { K1: 0, K2: 0, K3: 0, K4: 0, K5: 0, K6: 0 };
       const cKond = charts?.kondisi || { aman: 0, resti: 0 };
       const cK15 = charts?.k1_k5 || { k1_total: 0, k1_lengkap: 0, k5_total: 0, k5_lengkap: 0 };
       const cBal = charts?.balita || { kelompok_umur: { u0_5: 0, u6_11: 0, u12_23: 0, u24_59: 0, u60_plus: 0 }, jk: { L: 0, P: 0 }, gizi: { normal: 0, pantauan: 0 }, total: 0 };
 
       slot.innerHTML = `
-        <!-- RINGKASAN ANGKA BESAR -->
+        <!-- KOTAK INFORMASI INTERAKTIF (BISA DIKLIK) -->
         <div class="kpi-grid">
-          <div class="kpi-card">
+          <div class="kpi-card" data-go="ibu" style="cursor:pointer;" title="Buka Kohort Ibu Hamil">
             <div class="icon-badge navy"><i data-lucide="users"></i></div>
-            <div><div class="kpi-value">${kpi.ibu_hamil_aktif}</div><div class="kpi-label">Ibu Hamil Aktif</div></div>
+            <div><div class="kpi-value">${kpi.ibu_hamil_aktif}</div><div class="kpi-label">Ibu Hamil Aktif →</div></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-go="ibu" style="cursor:pointer;" title="Buka Ibu RESTI">
             <div class="icon-badge red"><i data-lucide="alert-octagon"></i></div>
-            <div><div class="kpi-value" style="color:var(--red);">${kpi.ibu_resti ?? kpi.ibu_risti ?? 0}</div><div class="kpi-label">Ibu RESTI / HPL &le; 14h</div></div>
+            <div><div class="kpi-value" style="color:var(--red);">${kpi.ibu_resti ?? kpi.ibu_risti ?? 0}</div><div class="kpi-label">Ibu RESTI / HPL &le; 14h →</div></div>
           </div>
-          <div class="kpi-card">
-            <div class="icon-badge gold"><i data-lucide="user-check"></i></div>
-            <div><div class="kpi-value">${kpi.menunggu_verifikasi}</div><div class="kpi-label">Menunggu Persetujuan</div></div>
+          <div class="kpi-card" data-go="nifas" style="cursor:pointer;" title="Buka Persalinan & Nifas">
+            <div class="icon-badge gold"><i data-lucide="heart-pulse"></i></div>
+            <div><div class="kpi-value">${kpi.nifas_aktif ?? 0}</div><div class="kpi-label">Ibu Nifas (KF) →</div></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-go="balita" style="cursor:pointer;" title="Buka Balita & Imunisasi">
             <div class="icon-badge green"><i data-lucide="baby"></i></div>
-            <div><div class="kpi-value">${kpi.balita_aktif}</div><div class="kpi-label">Bayi &amp; Balita</div></div>
+            <div><div class="kpi-value">${kpi.balita_aktif}</div><div class="kpi-label">Bayi &amp; Balita →</div></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-go="nifas" style="cursor:pointer;" title="Buka Riwayat Persalinan">
             <div class="icon-badge gold"><i data-lucide="sparkles"></i></div>
-            <div><div class="kpi-value" style="color:var(--green);">${kpi.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir Bulan Ini</div></div>
+            <div><div class="kpi-value" style="color:var(--green);">${kpi.lahir_bulan_ini ?? 0}</div><div class="kpi-label">Lahir (${periode?.ym || "Bln Ini"}) →</div></div>
           </div>
+          ${(kpi.konfirmasi_lahir ?? 0) > 0 ? `
+            <div class="kpi-card" data-scroll-konf="1" style="cursor:pointer; border-color:var(--red); background:var(--red-bg);">
+              <div class="icon-badge red"><i data-lucide="bell-ring"></i></div>
+              <div><div class="kpi-value" style="color:var(--red);">${kpi.konfirmasi_lahir}</div><div class="kpi-label">Konfirmasi Lahir ↓</div></div>
+            </div>
+          ` : ""}
         </div>
+
+        <!-- RECORD / KOTAK RINCIAN K1–K6 (KLIK UNTUK LIHAT DAFTAR NAMA IBU) -->
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title"><span class="icon-badge navy"><i data-lucide="layers"></i></span> Rekap Kategori K1–K6 (${periode?.k_mode === "anc_bulan" ? `ANC ${periode.ym}` : (periode?.k_mode === "anc_bulan_kosong" ? `Belum ada ANC ${periode.ym}` : "Kohort Aktif")})</h3>
+            <small style="color:var(--text-muted);">Klik kotak K1–K6 untuk melihat daftar ibu</small>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(95px, 1fr)); gap:8px;">
+            ${["K1","K2","K3","K4","K5","K6"].map((kKey) => {
+              const cnt = ck[kKey] ?? 0;
+              const active = filterState.selectedK === kKey;
+              return `
+                <button type="button" class="btn ${active ? "btn-primary" : "btn-outline"} btn-radar-k-box" data-k="${kKey}" style="flex-direction:column; padding:10px 6px; min-height:64px;">
+                  <span style="font-size:0.82rem; opacity:0.85;">${kKey}</span>
+                  <strong style="font-size:1.25rem;">${cnt}</strong>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${filterState.selectedK ? `
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="color:var(--navy);">Daftar Ibu Kategori ${esc(filterState.selectedK)} (${(kLists[filterState.selectedK] || []).length})</strong>
+                <button type="button" id="btn-close-k-list" class="btn btn-outline btn-sm">Tutup</button>
+              </div>
+              ${(kLists[filterState.selectedK] || []).length === 0 ? `<small style="color:var(--text-muted);">Tidak ada ibu pada kategori ini.</small>` : `
+                <div class="mobile-card-list">
+                  ${(kLists[filterState.selectedK] || []).map((item) => `
+                    <div class="record-card">
+                      <div class="record-card-top">
+                        <div><strong>${esc(item.nama_lengkap)}</strong> <span class="badge badge-navy">${esc(item.kode_qr)}</span> <small>• ${esc(item.nama_posyandu)} • UK ${item.usia_kehamilan_minggu} mg</small></div>
+                        <button class="btn btn-primary btn-sm btn-open-detail" data-id="${item.ibu_id}">Detail</button>
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              `}
+            </div>
+          ` : ""}
+        </div>
+
+        <!-- KONFIRMASI KELAHIRAN DARI WARGA -->
+        ${konfirmasiKelahiran.length > 0 ? `
+          <div id="radar-konfirmasi-lahir" class="card" style="border-top:4px solid var(--red); margin-bottom:14px;">
+            <div class="card-header">
+              <h3 class="card-title" style="color:var(--red);"><span class="icon-badge red"><i data-lucide="baby"></i></span> Konfirmasi Kelahiran Warga (${konfirmasiKelahiran.length})</h3>
+            </div>
+            <div class="mobile-card-list">
+              ${konfirmasiKelahiran.map((kl) => `
+                <div class="record-card risti">
+                  <div class="record-card-top">
+                    <div>
+                      <strong>Ibu ${esc(kl.nama_ibu)}</strong> <span class="badge badge-navy">${esc(kl.kode_qr)}</span> • ${esc(kl.nama_posyandu || kl.dusun || "-")}<br>
+                      <small>Bayi: <strong>${esc(kl.nama_anak || "Bayi")}</strong> (${esc(kl.jenis_kelamin)}) • Lahir <strong>${fmtDate(kl.tgl_persalinan)}</strong> • ${esc(kl.cara_persalinan)} • BB ${kl.bb_lahir_kg ?? "-"} kg</small>
+                    </div>
+                  </div>
+                  <div class="record-card-actions">
+                    ${["super_admin", "bidan_desa"].includes(user.role) ? `
+                      <button class="btn btn-excel btn-sm btn-konf-lahir" data-id="${kl.id}" data-nama="${esc(kl.nama_ibu)}"><i data-lucide="check"></i> Konfirmasi → Nifas &amp; Bayi</button>
+                      <button class="btn btn-danger btn-sm btn-tolak-lahir" data-id="${kl.id}" data-nama="${esc(kl.nama_ibu)}">Tolak</button>
+                    ` : `<span class="badge badge-gold">Menunggu Konfirmasi Bidan</span>`}
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
 
         <!-- DIAGRAM VISUAL MUDAH DIPAHAMI -->
         <div class="dashboard-charts-grid">
@@ -420,6 +517,41 @@ export async function renderRadarView(container, user) {
         }
       }
 
+      slot.querySelectorAll("[data-go]").forEach((card) => {
+        card.onclick = () => { if (onNavigate) onNavigate(card.dataset.go); };
+      });
+      slot.querySelectorAll("[data-scroll-konf]").forEach((card) => {
+        card.onclick = () => document.getElementById("radar-konfirmasi-lahir")?.scrollIntoView({ behavior: "smooth" });
+      });
+      slot.querySelectorAll(".btn-radar-k-box").forEach((btn) => {
+        btn.onclick = () => {
+          filterState.selectedK = filterState.selectedK === btn.dataset.k ? "" : btn.dataset.k;
+          loadDashboard();
+        };
+      });
+      const btnCloseK = document.getElementById("btn-close-k-list");
+      if (btnCloseK) btnCloseK.onclick = () => { filterState.selectedK = ""; loadDashboard(); };
+
+      slot.querySelectorAll(".btn-konf-lahir").forEach((btn) => {
+        btn.onclick = async () => {
+          try {
+            const r = await apiFetch("/api/kelahiran", { method: "PUT", body: { id: Number(btn.dataset.id), action: "konfirmasi" } });
+            showToast(r.message, "success");
+            loadDashboard();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      });
+      slot.querySelectorAll(".btn-tolak-lahir").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm(`Tolak laporan kelahiran dari Ibu ${btn.dataset.nama}?`)) return;
+          try {
+            const r = await apiFetch("/api/kelahiran", { method: "PUT", body: { id: Number(btn.dataset.id), action: "tolak" } });
+            showToast(r.message, "info");
+            loadDashboard();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      });
+
       slot.querySelectorAll(".btn-open-detail").forEach((b) => {
         b.onclick = () => openIbuDetailModal(Number(b.dataset.id), user, loadDashboard);
       });
@@ -473,7 +605,9 @@ export async function renderRadarView(container, user) {
   };
 
   const posEl = document.getElementById("radar-filter-pos");
-  if (posEl) posEl.onchange = (e) => { filterState.posyandu_id = e.target.value; loadDashboard(); };
+  if (posEl) posEl.onchange = (e) => { filterState.posyandu_id = e.target.value; filterState.selectedK = ""; loadDashboard(); };
+  document.getElementById("radar-filter-bulan").onchange = (e) => { filterState.bulan = e.target.value; filterState.selectedK = ""; loadDashboard(); };
+  document.getElementById("radar-filter-tahun").onchange = (e) => { filterState.tahun = e.target.value; filterState.selectedK = ""; loadDashboard(); };
 
   loadDashboard();
 }
@@ -947,12 +1081,11 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
   openModal(user.role === "kader_posyandu" ? "Bantu Pendaftaran Ibu / Balita (Kader)" : "Daftar Kilat — Ibu Hamil atau Balita", `
     <form id="form-daftar-kilat" class="form-grid cols-2">
       <div class="form-group" style="grid-column:1 / -1;">
-        <label>Jenis Pendaftaran *</label>
-        <div class="tabs" style="margin-bottom:0;">
-          <button type="button" id="kilat-mode-hamil" class="tab-btn ${initialMode === "hamil" ? "active" : ""}"><i data-lucide="heart-handshake"></i> Ibu Hamil</button>
-          <button type="button" id="kilat-mode-balita" class="tab-btn ${initialMode === "balita" ? "active" : ""}"><i data-lucide="baby"></i> Balita (Sudah Lahir)</button>
+        <div class="alert alert-gold" style="margin-bottom:0;">
+          <i data-lucide="heart-handshake"></i>
+          <div>Pendaftaran awal khusus <strong>Ibu Hamil</strong>. Saat bayi lahir, gunakan <strong>Catat Persalinan (1-Klik)</strong> di Detail Ibu agar otomatis beralih ke <strong>Nifas (KF1–KF4)</strong> &amp; profil bayi.</div>
         </div>
-        <input type="hidden" name="tipe_daftar" id="kilat-tipe-daftar" value="${initialMode}" />
+        <input type="hidden" name="tipe_daftar" id="kilat-tipe-daftar" value="hamil" />
       </div>
 
       <div class="form-group">
@@ -1025,7 +1158,7 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
     </form>
   `);
 
-  const setKilatMode = (m) => {
+  const _unusedSetKilatMode = (m) => {
     document.getElementById("kilat-tipe-daftar").value = m;
     document.getElementById("kilat-mode-hamil").classList.toggle("active", m === "hamil");
     document.getElementById("kilat-mode-balita").classList.toggle("active", m === "balita");

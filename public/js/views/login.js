@@ -286,10 +286,9 @@ async function openRegisterModal(turnstileSiteKey) {
     </div>
     <form id="form-register-warga" class="form-grid cols-2">
       <div class="form-group" style="grid-column:1 / -1;">
-        <label>Jenis Pendaftaran *</label>
-        <div class="tabs" style="margin-bottom:0;">
-          <button type="button" id="reg-mode-hamil" class="tab-btn active"><i data-lucide="heart-handshake"></i> Ibu Hamil</button>
-          <button type="button" id="reg-mode-balita" class="tab-btn"><i data-lucide="baby"></i> Bayi / Balita (Sudah Lahir)</button>
+        <div class="alert alert-gold" style="margin-bottom:0;">
+          <i data-lucide="heart-handshake"></i>
+          <div>Pendaftaran mandiri khusus <strong>Ibu Hamil / KIA</strong>. Jika bayi sudah lahir, silakan laporkan kelahiran di menu Buku KIA setelah login untuk dikonfirmasi Bidan.</div>
         </div>
         <input type="hidden" name="tipe_daftar" id="reg-tipe-daftar" value="hamil" />
       </div>

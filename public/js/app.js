@@ -249,7 +249,15 @@ function renderShell() {
 
   const contentEl = document.getElementById("page-content");
   if (currentRoute === "warga") renderWargaView(contentEl);
-  else if (currentRoute === "radar") renderRadarView(contentEl, currentUser);
+  else if (currentRoute === "radar") {
+    renderRadarView(contentEl, currentUser, {
+      onNavigate: (targetRoute) => {
+        currentRoute = targetRoute;
+        routeParams = {};
+        renderShell();
+      },
+    });
+  }
   else if (currentRoute === "rekap") renderRekapPosyanduView(contentEl, currentUser);
   else if (currentRoute === "posyandu") {
     renderPosyanduView(contentEl, currentUser, {

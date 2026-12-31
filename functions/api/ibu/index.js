@@ -11,6 +11,7 @@ export async function onRequestGet({ request, data, env }) {
   const q = (url.searchParams.get("q") || "").trim();
   const statusVerif = url.searchParams.get("status_verifikasi") || "";
   const statusKia = url.searchParams.get("status_kia") || "";
+  const tipeKontak = url.searchParams.get("tipe_kontak") || "";
   const restiOnly = url.searchParams.get("risti") === "1" || url.searchParams.get("resti") === "1";
   const kategoriKFilter = (url.searchParams.get("kategori_k") || "").toUpperCase();
   const cacheMode = url.searchParams.get("cache_mode") === "1";
@@ -25,7 +26,13 @@ export async function onRequestGet({ request, data, env }) {
   if (desaId) { where.push("i.desa_id = ?"); params.push(desaId); }
   if (posyanduId) { where.push("i.posyandu_id = ?"); params.push(posyanduId); }
   if (statusVerif) { where.push("i.status_verifikasi = ?"); params.push(statusVerif); }
-  if (statusKia) { where.push("i.status_kia = ?"); params.push(statusKia); }
+  if (statusKia === "hamil") {
+    where.push("i.status_kia = 'hamil' AND i.status_meninggal = 0 AND k.id IS NOT NULL");
+  } else if (statusKia && statusKia !== "all") {
+    where.push("i.status_kia = ?");
+    params.push(statusKia);
+  }
+  if (tipeKontak) { where.push("i.tipe_kontak = ?"); params.push(tipeKontak); }
   if (restiOnly) { where.push("k.is_risti = 1"); }
   if (kategoriKFilter) { where.push("k.id IS NOT NULL"); }
   if (q) {
@@ -45,7 +52,10 @@ export async function onRequestGet({ request, data, env }) {
   const rows = await env.DB.prepare(`
     SELECT i.*, d.nama_desa, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
            k.id AS kehamilan_id, k.kehamilan_ke, k.hpht, k.hpl, k.is_risti, k.faktor_risti,
-           k.jadwal_kontrol_berikutnya, k.k_monitor_json
+           k.jadwal_kontrol_berikutnya, k.k_monitor_json,
+           (SELECT COUNT(*) FROM anak a WHERE a.ibu_id = i.id AND a.status_aktif = 1) AS total_anak,
+           (SELECT COUNT(*) FROM laporan_kehamilan_baru lkb WHERE lkb.ibu_id = i.id AND lkb.status = 'menunggu_konfirmasi') AS pending_hamil_baru,
+           (SELECT COUNT(*) FROM laporan_kelahiran_warga lkw WHERE lkw.ibu_id = i.id AND lkw.status = 'menunggu_konfirmasi') AS pending_lahir_baru
     FROM ibu i
     JOIN desa d ON d.id = i.desa_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id

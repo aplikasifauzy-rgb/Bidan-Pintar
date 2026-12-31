@@ -45,18 +45,23 @@ export async function onRequestGet({ request, data, env }) {
 }
 
 export async function onRequestPost({ request, data, env }) {
-  const err = requireRoles(data.session, ["warga"]);
+  const err = requireRoles(data.session, ["warga", "kader_posyandu"]);
   if (err) return err;
 
   const body = await request.json().catch(() => null);
-  const ibuId = Number(data.session.ibu_id);
+  const isWarga = data.session.role === "warga";
+  const ibuId = isWarga ? Number(data.session.ibu_id) : Number(body?.ibu_id);
   const tglPersalinan = String(body?.tgl_persalinan || "").trim();
+  if (!ibuId) return jsonResponse({ error: "ID Ibu wajib diisi." }, 400);
   if (!tglPersalinan || !/^\d{4}-\d{2}-\d{2}$/.test(tglPersalinan)) {
     return jsonResponse({ error: "Tanggal persalinan / lahir wajib diisi (YYYY-MM-DD)." }, 400);
   }
 
   const ibu = await env.DB.prepare("SELECT id, desa_id, posyandu_id, nama_lengkap FROM ibu WHERE id = ?").bind(ibuId).first();
   if (!ibu) return jsonResponse({ error: "Profil ibu tidak ditemukan." }, 404);
+  if (!isWarga && Number(ibu.desa_id) !== Number(data.session.desa_id)) {
+    return jsonResponse({ error: "Akses ditolak untuk ibu di luar desa Anda." }, 403);
+  }
 
   const pending = await env.DB.prepare(
     "SELECT id FROM laporan_kelahiran_warga WHERE ibu_id = ? AND status = 'menunggu_konfirmasi' LIMIT 1"

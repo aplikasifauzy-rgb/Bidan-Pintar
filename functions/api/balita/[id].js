@@ -2,7 +2,7 @@ import { jsonResponse, requireRoles } from "../../_lib/auth.js";
 import { calcUsiaBulan, todayISO } from "../../_lib/clinical.js";
 
 export async function onRequestPut({ params, request, data, env }) {
-  const err = requireRoles(data.session, ["super_admin", "bidan_desa", "warga"]);
+  const err = requireRoles(data.session, ["super_admin", "bidan_desa", "kader_posyandu", "warga"]);
   if (err) return err;
 
   const anakId = Number(params.id);
@@ -11,7 +11,7 @@ export async function onRequestPut({ params, request, data, env }) {
 
   const anak = await env.DB.prepare("SELECT * FROM anak WHERE id = ?").bind(anakId).first();
   if (!anak) return jsonResponse({ error: "Data anak tidak ditemukan." }, 404);
-  if (data.session.role === "bidan_desa" && Number(anak.desa_id) !== Number(data.session.desa_id)) {
+  if ((data.session.role === "bidan_desa" || data.session.role === "kader_posyandu") && Number(anak.desa_id) !== Number(data.session.desa_id)) {
     return jsonResponse({ error: "Akses ditolak untuk desa lain." }, 403);
   }
 
@@ -59,6 +59,7 @@ export async function onRequestPut({ params, request, data, env }) {
   }
 
   if (body.action === "catat_meninggal") {
+    if (!["super_admin", "bidan_desa"].includes(data.session.role)) return jsonResponse({ error: "Hanya Bidan Desa / Super Admin yang dapat mencatat kematian." }, 403);
     await env.DB.prepare(`
       UPDATE anak
       SET status_meninggal = 1,

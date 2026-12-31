@@ -16,6 +16,7 @@ import {
   todayISO,
 } from "../utils.js";
 import { openImunisasiAnakModal } from "./balita.js";
+import { openLaporHamilBaruModal } from "./akun_ibu.js";
 
 const K_SPEC = [
   { key: "K1", range: "0–12 minggu", hasReq: true },
@@ -139,6 +140,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
         bayi_lahir_periode = [],
         menunggu_verifikasi_list = [],
         konfirmasi_kelahiran: konfirmasiKelahiran = [],
+        konfirmasi_kehamilan: konfirmasiKehamilan = [],
         zona_merah,
         zona_kuning,
         imunisasi_jatuh_tempo = [],
@@ -158,7 +160,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
         total: 0,
       };
 
-      const needUrgent = konfirmasiKelahiran.length > 0 || (zona_merah?.keluhan?.length || 0) > 0 || (kpi.ibu_resti ?? 0) > 0;
+      const needUrgent = konfirmasiKelahiran.length > 0 || konfirmasiKehamilan.length > 0 || (zona_merah?.keluhan?.length || 0) > 0 || (kpi.ibu_resti ?? 0) > 0;
       const periodeTxt = "Kondisi Hari Ini (Real-time)";
 
       slot.innerHTML = `
@@ -168,7 +170,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
           <div style="flex:1;">
             <strong>Ringkasan Kondisi Lapangan (${esc(periodeTxt)}):</strong>
             ${needUrgent
-              ? `Ada <strong>${kpi.ibu_resti ?? 0} ibu RESTI/HPL dekat</strong>, <strong>${zona_merah?.keluhan?.length || 0} keluhan aktif</strong>, dan <strong>${konfirmasiKelahiran.length} konfirmasi kelahiran</strong> yang perlu ditindaklanjuti.`
+              ? `Ada <strong>${kpi.ibu_resti ?? 0} ibu RESTI/HPL dekat</strong>, <strong>${zona_merah?.keluhan?.length || 0} keluhan aktif</strong>, <strong>${konfirmasiKelahiran.length} konfirmasi kelahiran</strong>, dan <strong>${konfirmasiKehamilan.length} laporan hamil baru</strong> yang perlu ditindaklanjuti.`
               : `Kondisi lapangan terpantau aman terkendali. Tidak ada keluhan darurat atau konfirmasi kelahiran tertunda.`}
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
               <span class="badge badge-navy">Kontrol/Nifas Minggu Ini: ${zona_kuning.length}</span>
@@ -211,6 +213,12 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
               <div><div class="kpi-value" style="color:var(--red);">${kpi.konfirmasi_lahir}</div><div class="kpi-label">Konfirmasi Lahir ↓</div></div>
             </div>
           ` : ""}
+          ${(kpi.konfirmasi_hamil ?? 0) > 0 ? `
+            <div class="kpi-card" data-scroll-konf-hamil="1" style="cursor:pointer; border-color:var(--gold-border); background:var(--gold-soft);">
+              <div class="icon-badge gold"><i data-lucide="heart-handshake"></i></div>
+              <div><div class="kpi-value" style="color:var(--navy);">${kpi.konfirmasi_hamil}</div><div class="kpi-label">Konfirmasi Hamil Baru ↓</div></div>
+            </div>
+          ` : ""}
         </div>
 
         <!-- KONFIRMASI KELAHIRAN DARI WARGA -->
@@ -232,6 +240,38 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
                     ${["super_admin", "bidan_desa"].includes(user.role) ? `
                       <button class="btn btn-excel btn-sm btn-konf-lahir" data-id="${kl.id}" data-nama="${esc(kl.nama_ibu)}"><i data-lucide="check"></i> Konfirmasi → Nifas &amp; Bayi</button>
                       <button class="btn btn-danger btn-sm btn-tolak-lahir" data-id="${kl.id}" data-nama="${esc(kl.nama_ibu)}">Tolak</button>
+                    ` : `<span class="badge badge-gold">Menunggu Konfirmasi Bidan</span>`}
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <!-- KONFIRMASI KEHAMILAN BARU (WARGA / KADER) -->
+        ${konfirmasiKehamilan.length > 0 ? `
+          <div id="radar-konfirmasi-hamil" class="card" style="border-top:4px solid var(--gold); margin-bottom:14px;">
+            <div class="card-header">
+              <h3 class="card-title" style="color:var(--navy);"><span class="icon-badge gold"><i data-lucide="heart-handshake"></i></span> Konfirmasi Kehamilan Baru (${konfirmasiKehamilan.length})</h3>
+            </div>
+            <div class="mobile-card-list">
+              ${konfirmasiKehamilan.map((kh) => `
+                <div class="record-card kuning">
+                  <div class="record-card-top">
+                    <div>
+                      <strong>Ibu ${esc(kh.nama_ibu)}</strong> <span class="badge badge-navy">${esc(kh.kode_qr)}</span>
+                      <span class="badge badge-gold">Pelapor: ${esc(kh.dilaporkan_oleh)}</span>
+                      ${kh.tipe_kontak === "kader" ? `<span class="badge badge-red">Tanpa HP</span>` : ""}
+                      <div style="font-size:0.83rem; color:var(--text-muted); margin-top:2px;">
+                        ${esc(kh.nama_posyandu || kh.dusun || "-")} • G${kh.kehamilan_ke}P${kh.paritas}A${kh.abortus} • HPHT: <strong>${fmtDate(kh.hpht)}</strong> • HPL: <strong>${fmtDate(kh.hpl)}</strong>
+                      </div>
+                      ${kh.keluhan_awal ? `<small>Catatan: ${esc(kh.keluhan_awal)}</small>` : ""}
+                    </div>
+                  </div>
+                  <div class="record-card-actions">
+                    ${["super_admin", "bidan_desa"].includes(user.role) ? `
+                      <button class="btn btn-excel btn-sm btn-konf-hamil" data-id="${kh.id}" data-nama="${esc(kh.nama_ibu)}"><i data-lucide="check"></i> Konfirmasi → Aktifkan Hamil</button>
+                      <button class="btn btn-danger btn-sm btn-tolak-hamil" data-id="${kh.id}" data-nama="${esc(kh.nama_ibu)}">Tolak</button>
                     ` : `<span class="badge badge-gold">Menunggu Konfirmasi Bidan</span>`}
                   </div>
                 </div>
@@ -643,6 +683,28 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
       slot.querySelectorAll("[data-scroll-konf]").forEach((card) => {
         card.onclick = () => document.getElementById("radar-konfirmasi-lahir")?.scrollIntoView({ behavior: "smooth" });
       });
+      slot.querySelectorAll("[data-scroll-konf-hamil]").forEach((card) => {
+        card.onclick = () => document.getElementById("radar-konfirmasi-hamil")?.scrollIntoView({ behavior: "smooth" });
+      });
+      slot.querySelectorAll(".btn-konf-hamil").forEach((btn) => {
+        btn.onclick = async () => {
+          try {
+            const r = await apiFetch("/api/kehamilan/lapor", { method: "PUT", body: { id: Number(btn.dataset.id), action: "konfirmasi" } });
+            showToast(r.message, "success");
+            loadDashboard();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      });
+      slot.querySelectorAll(".btn-tolak-hamil").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm(`Tolak laporan kehamilan baru dari Ibu ${btn.dataset.nama}?`)) return;
+          try {
+            const r = await apiFetch("/api/kehamilan/lapor", { method: "PUT", body: { id: Number(btn.dataset.id), action: "tolak" } });
+            showToast(r.message, "info");
+            loadDashboard();
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      });
       slot.querySelectorAll("[data-open-lahir]").forEach((card) => {
         card.onclick = () => {
           openModal(`Daftar Bayi Lahir (${periode?.ym || kpi.bulan_ini}) — ${bayi_lahir_periode.length} Bayi`, `
@@ -815,6 +877,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
   let state = {
     page: 1,
     q: "",
+    status_kia: "hamil",
     status_verifikasi: "",
     resti: "",
     kategori_k: "",
@@ -873,6 +936,15 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
           </div>
         ` : ""}
         <div class="form-group">
+          <label for="ibu-filter-status-kia">Status Ibu (Default: Hamil Aktif)</label>
+          <select id="ibu-filter-status-kia" class="form-control">
+            <option value="hamil" selected>Hamil Aktif</option>
+            <option value="nifas">Nifas (KF1–KF4)</option>
+            <option value="pasca_nifas">Pasca Nifas / Ibu Balita</option>
+            <option value="all">Semua Status Ibu</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label for="ibu-filter-k">Filter Kategori K1–K6</label>
           <select id="ibu-filter-k" class="form-control">
             <option value="">Semua Kategori (K1–K6)</option>
@@ -912,6 +984,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       page: String(state.page),
       limit: "30",
       ...(state.q ? { q: state.q } : {}),
+      ...(state.status_kia && state.status_kia !== "all" ? { status_kia: state.status_kia } : {}),
       ...(state.status_verifikasi ? { status_verifikasi: state.status_verifikasi } : {}),
       ...(state.resti ? { resti: state.resti } : {}),
       ...(state.kategori_k ? { kategori_k: state.kategori_k } : {}),
@@ -1037,6 +1110,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
       loadList();
     };
   }
+  document.getElementById("ibu-filter-status-kia").onchange = (e) => { state.status_kia = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-k").onchange = (e) => { state.kategori_k = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-verif").onchange = (e) => { state.status_verifikasi = e.target.value; state.page = 1; loadList(); };
   document.getElementById("ibu-filter-resti").onchange = (e) => { state.resti = e.target.value; state.page = 1; loadList(); };
@@ -1404,6 +1478,7 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${isBidanOrAdmin && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
           ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Bidan</span>` : ""}
+          ${!hamilAktif && Number(ibu.status_meninggal) !== 1 && ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-mulai-hamil-baru" class="btn btn-accent btn-sm"><i data-lucide="heart-handshake"></i> ${isBidanOrAdmin ? "+ Mulai Hamil Baru" : "+ Lapor Hamil Baru"}</button>` : ""}
           ${isBidanOrAdmin ? `<button id="btn-edit-profil-ibu" class="btn btn-primary btn-sm"><i data-lucide="pencil"></i> Edit Profil Ibu</button>` : ""}
           ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Edit NIK</button>
           <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
@@ -1569,6 +1644,11 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
         if (rec) openEditAncModal(rec, ibu, ibuId, user, onUpdated);
       };
     });
+
+    const btnMulaiHamil = document.getElementById("btn-mulai-hamil-baru");
+    if (btnMulaiHamil) {
+      btnMulaiHamil.onclick = () => openLaporHamilBaruModal({ ...ibu, total_anak: anak.length }, user, () => { openIbuDetailModal(ibuId, user, onUpdated); if (onUpdated) onUpdated(); });
+    }
 
     const btnEditProfilIbu = document.getElementById("btn-edit-profil-ibu");
     if (btnEditProfilIbu) {

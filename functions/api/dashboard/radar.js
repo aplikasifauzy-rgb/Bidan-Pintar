@@ -169,6 +169,16 @@ export async function onRequestGet({ request, data, env }) {
   `).bind(...scopeParams).all();
   const konfirmasiKelahiran = konfRes.results || [];
 
+  const konfHamilRes = await env.DB.prepare(`
+    SELECT lkb.*, i.nama_lengkap AS nama_ibu, i.kode_qr, i.nik AS nik_ibu, i.dusun, i.tipe_kontak, p.nama_posyandu
+    FROM laporan_kehamilan_baru lkb
+    JOIN ibu i ON i.id = lkb.ibu_id
+    LEFT JOIN posyandu p ON p.id = lkb.posyandu_id
+    WHERE lkb.status = 'menunggu_konfirmasi' ${scopeSql}
+    ORDER BY lkb.created_at DESC LIMIT 30
+  `).bind(...scopeParams).all();
+  const konfirmasiKehamilan = konfHamilRes.results || [];
+
   const balitaChartRes = await env.DB.prepare(`
     SELECT a.id, a.nama_anak, a.tgl_lahir, a.jenis_kelamin, a.status_gizi_terakhir, a.is_stunting_alert,
            i.nama_lengkap AS nama_ibu, i.kode_qr, p.nama_posyandu
@@ -270,6 +280,7 @@ export async function onRequestGet({ request, data, env }) {
       balita_meninggal: Number(kpiBalita?.meninggal || 0),
       lahir_bulan_ini: bayiLahirPeriode.length,
       konfirmasi_lahir: konfirmasiKelahiran.length,
+      konfirmasi_hamil: konfirmasiKehamilan.length,
       bulan_ini: currentYM,
     },
     charts: {
@@ -289,6 +300,7 @@ export async function onRequestGet({ request, data, env }) {
     bayi_lahir_periode: bayiLahirPeriode,
     menunggu_verifikasi_list: verifList,
     konfirmasi_kelahiran: konfirmasiKelahiran,
+    konfirmasi_kehamilan: konfirmasiKehamilan,
     zona_merah: { risti_hpl: allBumil.filter((b) => b.is_resti_efektif === 1).slice(0, 50), keluhan: keluhanRows.results || [] },
     zona_kuning: zonaKuning,
     imunisasi_jatuh_tempo: imunRows.results || [],

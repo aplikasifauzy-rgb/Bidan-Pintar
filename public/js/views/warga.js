@@ -14,13 +14,16 @@ const K_LABELS = [
 export async function renderWargaView(container) {
   container.innerHTML = `<div class="card">Memuat Buku KIA Digital Anda...</div>`;
   try {
-    const [data, lahirRes] = await Promise.all([
+    const [data, lahirRes, hamilBaruRes] = await Promise.all([
       apiFetch("/api/dashboard/warga"),
       apiFetch("/api/kelahiran").catch(() => ({ data: [] })),
+      apiFetch("/api/kehamilan/lapor").catch(() => ({ data: [] })),
     ]);
     const { ibu, kehamilan_aktif: hamil, anc, nifas, anak, keluhan } = data;
     const laporanLahir = lahirRes.data || [];
     const hasPendingLahir = laporanLahir.some((x) => x.status === "menunggu_konfirmasi");
+    const laporanHamilBaru = hamilBaruRes.data || [];
+    const hasPendingHamil = laporanHamilBaru.some((x) => x.status === "menunggu_konfirmasi");
     const waBidan = buildWaLink(
       ibu.no_wa_bidan,
       `Assalamu'alaikum Ibu Bidan ${ibu.nama_bidan_pj || ""}, saya Ibu ${ibu.nama_lengkap} (${ibu.kode_qr}) ingin berkonsultasi mengenai KIA.`
@@ -47,6 +50,11 @@ export async function renderWargaView(container) {
             ${hamil && !hasPendingLahir ? `
               <button id="btn-lapor-kelahiran" class="btn btn-excel">
                 <i data-lucide="baby"></i> Lapor Kelahiran
+              </button>
+            ` : ""}
+            ${!hamil && !hasPendingHamil ? `
+              <button id="btn-lapor-hamil-baru" class="btn btn-excel">
+                <i data-lucide="heart-handshake"></i> + Lapor Kehamilan Baru
               </button>
             ` : ""}
             <button id="btn-lapor-keluhan" class="btn btn-accent">
@@ -206,6 +214,28 @@ export async function renderWargaView(container) {
         </div>
       ` : ""}
 
+      ${laporanHamilBaru.length > 0 ? `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title"><span class="icon-badge gold"><i data-lucide="heart-handshake"></i></span> Status Laporan Kehamilan Baru</h3>
+          </div>
+          <div class="mobile-card-list">
+            ${laporanHamilBaru.map((lh) => `
+              <div class="record-card ${lh.status === "menunggu_konfirmasi" ? "kuning" : ""}">
+                <div class="record-card-top">
+                  <div>
+                    <strong>Hamil ke-${lh.kehamilan_ke} (G${lh.kehamilan_ke}P${lh.paritas}A${lh.abortus})</strong> • HPHT <strong>${fmtDate(lh.hpht)}</strong> • Estimasi HPL <strong>${fmtDate(lh.hpl)}</strong>
+                    ${lh.keluhan_awal ? `<div style="font-size:0.84rem; color:var(--text-muted);">${esc(lh.keluhan_awal)}</div>` : ""}
+                  </div>
+                  <span class="badge ${lh.status === "dikonfirmasi" ? "badge-green" : (lh.status === "ditolak" ? "badge-red" : "badge-gold")}">${lh.status === "menunggu_konfirmasi" ? "Menunggu Konfirmasi Bidan" : esc(lh.status)}</span>
+                </div>
+                ${lh.catatan_bidan ? `<div style="font-size:0.84rem; color:var(--navy);">Catatan Bidan: ${esc(lh.catatan_bidan)}</div>` : ""}
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
       ${laporanLahir.length > 0 ? `
         <div class="card">
           <div class="card-header">
@@ -286,6 +316,53 @@ export async function renderWargaView(container) {
         if (child) openKmsModal(child, child.penimbangan || []);
       };
     });
+
+    const btnLaporHamilBaru = document.getElementById("btn-lapor-hamil-baru");
+    if (btnLaporHamilBaru) {
+      btnLaporHamilBaru.onclick = () => {
+        openModal("Lapor Kehamilan Baru (Konfirmasi Bidan)", `
+          <div class="alert alert-gold">
+            <i data-lucide="info"></i>
+            <div>Gunakan fitur ini jika Ibu sedang hamil lagi. Setelah dikonfirmasi Bidan Desa, pantauan K1–K6 &amp; ANC otomatis aktif di akun ini tanpa menghapus data balita sebelumnya.</div>
+          </div>
+          <form id="form-warga-hamil-baru" class="form-grid cols-2">
+            <div class="form-group">
+              <label>HPHT (Hari Pertama Haid Terakhir) *</label>
+              <input name="hpht" id="w-lhb-hpht" type="date" class="form-control" required />
+              <small id="w-lhb-hpl" style="color:var(--navy); font-weight:600;"></small>
+            </div>
+            <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+              <div><label>G (Hamil ke-)</label><input name="kehamilan_ke" type="number" min="1" class="form-control" value="${anak.length + 1}" /></div>
+              <div><label>P (Lahir)</label><input name="paritas" type="number" min="0" class="form-control" value="${anak.length}" /></div>
+              <div><label>A (Abortus)</label><input name="abortus" type="number" min="0" class="form-control" value="0" /></div>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1;">
+              <label>Catatan / Keluhan Awal (opsional)</label>
+              <input name="keluhan_awal" class="form-control" placeholder="Contoh: Sudah tespek positif, mual pagi hari" />
+            </div>
+            <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-block"><i data-lucide="send"></i> Kirim Laporan Kehamilan Baru</button></div>
+          </form>
+        `);
+        const hphtInput = document.getElementById("w-lhb-hpht");
+        hphtInput.onchange = () => {
+          const d = new Date(`${hphtInput.value}T00:00:00Z`);
+          if (!Number.isNaN(d.getTime())) {
+            d.setUTCDate(d.getUTCDate() + 280);
+            document.getElementById("w-lhb-hpl").textContent = `Estimasi HPL: ${fmtDate(d.toISOString().slice(0, 10))}`;
+          }
+        };
+        document.getElementById("form-warga-hamil-baru").onsubmit = async (e) => {
+          e.preventDefault();
+          const body = Object.fromEntries(new FormData(e.target).entries());
+          try {
+            const res = await apiFetch("/api/kehamilan/lapor", { method: "POST", body });
+            showToast(res.message, "success");
+            closeModal();
+            renderWargaView(container);
+          } catch (err) { showToast(err.message, "error"); }
+        };
+      };
+    }
 
     const btnLaporLahir = document.getElementById("btn-lapor-kelahiran");
     if (btnLaporLahir) {

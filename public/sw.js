@@ -1,4 +1,4 @@
-const CACHE_NAME = "sahabat-bunda-v19.0.0";
+const CACHE_NAME = "sahabat-bunda-v20.0.0";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -25,6 +25,7 @@ const STATIC_ASSETS = [
   "/js/views/balita.js",
   "/js/views/laporan.js",
   "/js/views/admin.js",
+  "/js/views/akun_ibu.js",
   "/js/views/profil_akun.js",
   "/js/views/export_spm.js",
   "/js/views/siklus_hidup.js"

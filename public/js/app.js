@@ -2,6 +2,7 @@ import { apiFetch, getSavedUser, initOfflineListeners, saveLocalUser, syncOfflin
 import { detectInstallEnvironment, initPWA, onInstallPromptReady, triggerInstallPrompt } from "./pwa.js";
 import { closeModal, esc, refreshIcons, roleLabel, showToast } from "./utils.js";
 import { renderSuperAdminView, renderKoordinatorView } from "./views/admin.js";
+import { renderAkunIbuView } from "./views/akun_ibu.js";
 import { renderBalitaView } from "./views/balita.js";
 import { renderIbuHamilView, renderPersalinanNifasView, renderRadarView } from "./views/bidan.js";
 import { renderLaporanView } from "./views/laporan.js";
@@ -69,6 +70,7 @@ function getMenuForRole(role) {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
       ...kaderLinks,
@@ -79,6 +81,7 @@ function getMenuForRole(role) {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
@@ -94,6 +97,7 @@ function getMenuForRole(role) {
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "laporan", label: "Arsip & Excel", icon: "archive" },
@@ -107,6 +111,7 @@ function getMenuForRole(role) {
     { id: "admin", label: "Master Admin", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
+    { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
     { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
     { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
     { id: "laporan", label: "Arsip & Excel", icon: "archive" },
@@ -269,6 +274,7 @@ function renderShell() {
     });
   }
   else if (currentRoute === "ibu") renderIbuHamilView(contentEl, currentUser, routeParams);
+  else if (currentRoute === "akun_ibu") renderAkunIbuView(contentEl, currentUser, routeParams);
   else if (currentRoute === "nifas") renderPersalinanNifasView(contentEl, currentUser);
   else if (currentRoute === "balita") renderBalitaView(contentEl, currentUser, routeParams);
   else if (currentRoute === "laporan") renderLaporanView(contentEl, currentUser);

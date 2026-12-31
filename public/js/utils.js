@@ -16,6 +16,30 @@ export function fmtDate(iso) {
   return `${Number(parts[2])} ${bulan[Number(parts[1]) - 1] || parts[1]} ${parts[0]}`;
 }
 
+export function fmtDayDate(iso) {
+  if (!iso) return "-";
+  const str = String(iso).slice(0, 10);
+  const parts = str.split("-");
+  if (parts.length !== 3) return iso;
+  const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+  if (Number.isNaN(d.getTime())) return fmtDate(iso);
+  const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const bulan = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+  return `${hari[d.getUTCDay()]}, ${Number(parts[2])} ${bulan[Number(parts[1]) - 1] || parts[1]} ${parts[0]}`;
+}
+
+export function getBidanSignature(namaBidan = "", user = null) {
+  const fromArg = String(namaBidan || "").trim();
+  const fromUser = user
+    ? (user.role === "bidan_desa" ? String(user.nama_lengkap || "").trim() : String(user.nama_bidan_pj || "").trim())
+    : "";
+  const nama = fromArg || fromUser || "Bidan Desa";
+  return `${nama} - SAHABAT BUNDA`;
+}
+
 export function todayISO() {
   const now = new Date();
   const y = now.getFullYear();
@@ -54,31 +78,73 @@ export function buildWaLink(no, text) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
-export function buildReminderWaLink(item) {
+export function buildReminderWaLink(item, user = null) {
   const nama = item.nama_lengkap || "Ibu";
   const jadwal = item.jenis_jadwal || "pemeriksaan KIA";
-  const tgl = fmtDate(item.tgl_jatuh_tempo || item.hpl);
+  const tgl = fmtDayDate(item.tgl_jatuh_tempo || item.hpl);
+  const tempat = item.nama_posyandu ? `Posyandu ${item.nama_posyandu} / Polindes` : "Posyandu / Bidan Desa";
+  const sig = getBidanSignature(item.nama_bidan_pj, user);
+
   if (item.tipe_kontak === "kader") {
     const phone = item.no_wa_kader;
-    const msg = `Assalamu'alaikum Ibu Kader ${item.nama_kader_pj || ""}, mohon titip sampaikan pengingat kepada Ibu ${nama} (${item.kode_qr}, ${item.dusun || ""}) untuk jadwal ${jadwal} pada ${tgl}. Terima kasih - SAHABAT BUNDA.`;
+    const msg = [
+      `Assalamu'alaikum Wr. Wb. Ibu Kader ${item.nama_kader_pj || ""},`,
+      `Semoga Ibu selalu sehat dan penuh semangat.`,
+      ``,
+      `Mohon bantuannya untuk menyampaikan pengingat jadwal kesehatan berikut kepada warga kita:`,
+      `• Nama Ibu : *Ibu ${nama}* (${item.kode_qr || "-"})`,
+      `• Wilayah : ${item.dusun || item.nama_posyandu || "-"}`,
+      `• Agenda : *${jadwal}*`,
+      `• Hari/Tanggal : *${tgl}*`,
+      `• Tempat : ${tempat}`,
+      ``,
+      `Mohon diingatkan untuk membawa *Buku KIA (Pink)* ya Bu. Terima kasih banyak atas bantuannya.`,
+      ``,
+      `Salam hangat,`,
+      `*${sig}*`,
+    ].join("\n");
     return buildWaLink(phone, msg);
   }
+
   const sapaan = item.tipe_kontak === "keluarga"
-    ? `Assalamu'alaikum Bapak/Ibu ${item.nama_pemilik_wa || "Keluarga"} (pendamping Ibu ${nama})`
-    : `Assalamu'alaikum Ibu ${nama}`;
-  const msg = `${sapaan}, mengingatkan jadwal ${jadwal} pada tanggal ${tgl}. Mohon membawa Buku KIA (Pink). Terima kasih - SAHABAT BUNDA.`;
+    ? `Assalamu'alaikum Wr. Wb. Bapak/Ibu ${item.nama_pemilik_wa || "Keluarga"} (pendamping Ibu ${nama}),`
+    : `Assalamu'alaikum Wr. Wb. Ibu ${nama} yang berbahagia,`;
+
+  const msg = [
+    sapaan,
+    `Semoga Ibu dan keluarga selalu dalam keadaan sehat wal'afiat.`,
+    ``,
+    `Dengan penuh kasih, kami ingin mengingatkan jadwal pemeriksaan kesehatan Ibu:`,
+    `• Agenda : *${jadwal}*`,
+    `• Hari/Tanggal : *${tgl}*`,
+    `• Tempat : ${tempat}`,
+    ``,
+    `Jangan lupa membawa *Buku KIA (Pink)* saat berkunjung ya Bu. Apabila ada keluhan atau kendala hadir, silakan kabari kami.`,
+    ``,
+    `Salam hangat,`,
+    `*${sig}*`,
+  ].join("\n");
   return buildWaLink(item.no_wa, msg);
 }
 
-export function buildTitipKaderWaLink(group) {
+export function buildTitipKaderWaLink(group, user = null) {
+  const sig = getBidanSignature(group.nama_bidan_pj, user);
   const lines = group.daftar_warga.map(
-    (w, i) => `${i + 1}. Ibu ${w.nama_lengkap} (${w.kode_qr}) — ${w.jenis_jadwal} (${fmtDate(w.tgl_jatuh_tempo)})`
+    (w, i) => `${i + 1}. *Ibu ${w.nama_lengkap}* (${w.kode_qr})\n   Agenda: ${w.jenis_jadwal}\n   Hari/Tgl: ${fmtDayDate(w.tgl_jatuh_tempo)}`
   );
-  const msg =
-    `Assalamu'alaikum Ibu ${group.nama_kader_pj} (${group.nama_posyandu} / ${group.dusun}),\n` +
-    `Mohon bantuan titip pesan pengingat jadwal KIA minggu ini untuk warga tanpa HP berikut:\n\n` +
-    lines.join("\n") +
-    `\n\nTerima kasih banyak atas bantuannya. — SAHABAT BUNDA`;
+  const msg = [
+    `Assalamu'alaikum Wr. Wb. Ibu Kader ${group.nama_kader_pj || ""},`,
+    `Semoga Ibu selalu diberikan kesehatan.`,
+    ``,
+    `Mohon bantuan titip pesan pengingat jadwal KIA minggu ini untuk bunda-bunda tanpa HP di wilayah *${group.nama_posyandu}* (${group.dusun}):`,
+    ``,
+    ...lines,
+    ``,
+    `Mohon dibantu ingatkan untuk membawa *Buku KIA (Pink)* ya Bu. Terima kasih banyak atas kerja sama dan kebaikannya.`,
+    ``,
+    `Salam hangat,`,
+    `*${sig}*`,
+  ].join("\n");
   return buildWaLink(group.no_wa_kader, msg);
 }
 

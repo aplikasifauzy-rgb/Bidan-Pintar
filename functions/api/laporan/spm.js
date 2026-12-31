@@ -147,20 +147,29 @@ export async function onRequestGet({ request, data, env }) {
     ORDER BY LOWER(a.nama_anak) ASC
   `).bind(...pDesa).all();
 
+  const NAMA_BULAN_ID = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+  const bulanLaporanLabel = mode === "bulanan"
+    ? `${NAMA_BULAN_ID[bulan - 1] || bulan} ${tahun}`
+    : `Triwulan ${triwulan} ${tahun}`;
+
   const spm_balita = (balitaRes.results || []).map((r, idx) => ({
     NO: idx + 1,
+    "BULAN LAPORAN": bulanLaporanLabel,
     NIK: r.nik_anak || r.nik_ibu || "",
     NAMA: r.nama_anak,
-    JK: r.jenis_kelamin || "",
-    NAMA_ORANG_TUA: r.nama_suami ? `${r.nama_ibu} / ${r.nama_suami}` : r.nama_ibu,
+    UMUR: `${calcUsiaBulan(r.tgl_lahir, today)} bln`,
+    "JENIS KELAMIN": r.jenis_kelamin || "",
+    ANALISA: r.status_gizi_terakhir && r.status_gizi_terakhir !== "Normal"
+      ? `PERLU PEMANTAUAN: ${r.status_gizi_terakhir}`
+      : "PEMERIKSAAN TUMBUH KEMBANG ANAK SESUAI",
     DESA: r.nama_desa,
     POSYANDU: r.nama_posyandu || "",
     RT: r.rt || "",
     RW: r.rw || "",
-    UMUR_BLN: calcUsiaBulan(r.tgl_lahir, today),
-    ANALISA: r.status_gizi_terakhir && r.status_gizi_terakhir !== "Normal"
-      ? `PERLU PEMANTAUAN: ${r.status_gizi_terakhir}`
-      : "PEMERIKSAAN TUMBUH KEMBANG ANAK SESUAI",
+    "Nama KK": r.nama_suami || r.nama_ibu || "",
   }));
 
   const deadIbu = await env.DB.prepare(`

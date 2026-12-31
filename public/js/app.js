@@ -217,11 +217,6 @@ function renderShell() {
             <button id="btn-open-sidebar" class="topbar-menu-btn" type="button" aria-label="Buka Menu">
               <i data-lucide="menu"></i>
             </button>
-            ${(routeHistory.length > 0 || currentRoute !== menu[0].id) ? `
-              <button id="btn-topbar-back" class="topbar-menu-btn" type="button" aria-label="Kembali ke Menu Sebelumnya" title="Kembali">
-                <i data-lucide="arrow-left"></i>
-              </button>
-            ` : ""}
             <div class="topbar-logo-box"><img src="/icons/logo.png" alt="Logo" /></div>
             <div class="topbar-title-wrap">
               <h1>${esc(activeMenu.label)}</h1>
@@ -234,9 +229,6 @@ function renderShell() {
                 <i data-lucide="download"></i>
               </button>
             ` : ""}
-            <button id="btn-logout-mobile" class="btn btn-accent btn-sm" title="Keluar" type="button">
-              <i data-lucide="log-out"></i>
-            </button>
           </div>
         </header>
 
@@ -265,18 +257,6 @@ function renderShell() {
   if (btnOpen) btnOpen.onclick = openDrawer;
   if (btnClose) btnClose.onclick = closeDrawer;
   if (backdropEl) backdropEl.onclick = closeDrawer;
-
-  const btnTopBack = document.getElementById("btn-topbar-back");
-  if (btnTopBack) {
-    btnTopBack.onclick = () => {
-      closeDrawer();
-      if (routeHistory.length > 0) {
-        window.history.back();
-      } else {
-        goBackRoute();
-      }
-    };
-  }
 
   appEl.querySelectorAll("[data-route]").forEach((btn) => {
     btn.onclick = () => {
@@ -309,7 +289,6 @@ function renderShell() {
     showLogin();
   };
   document.getElementById("btn-logout-desktop").onclick = handleLogout;
-  document.getElementById("btn-logout-mobile").onclick = handleLogout;
 
   const contentEl = document.getElementById("page-content");
   if (currentRoute === "warga") renderWargaView(contentEl);

@@ -40,10 +40,11 @@ export async function onRequestGet({ request, data, env }) {
   const allBumilRes = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.rt, i.posyandu_id, i.status_verifikasi, i.riwayat_penyakit, i.riwayat_alergi,
            i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
+           d.nama_bidan_pj, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
            k.id AS kehamilan_id, k.hpht, k.hpl, k.is_risti, k.faktor_risti, k.k_monitor_json, k.jadwal_kontrol_berikutnya
     FROM kehamilan k
     JOIN ibu i ON i.id = k.ibu_id
+    LEFT JOIN desa d ON d.id = i.desa_id
     LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE k.status_aktif = 1 AND i.status_aktif = 1 ${scopeSql}
     ORDER BY k.hpl ASC
@@ -98,6 +99,7 @@ export async function onRequestGet({ request, data, env }) {
     no_wa: b.no_wa,
     no_wa_kader: b.no_wa_kader,
     nama_kader_pj: b.nama_kader_pj,
+    nama_bidan_pj: b.nama_bidan_pj || "",
     k1_lengkap: Boolean(b.k_monitor?.K1?.puskes && b.k_monitor?.K1?.lab && b.k_monitor?.K1?.usg),
     k5_lengkap: Boolean(b.k_monitor?.K5?.puskes && b.k_monitor?.K5?.lab && b.k_monitor?.K5?.usg),
   });
@@ -218,17 +220,17 @@ export async function onRequestGet({ request, data, env }) {
   }
 
   const keluhanRows = await env.DB.prepare(`
-    SELECT kw.*, i.nama_lengkap, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa, p.nama_kader_pj, p.no_wa_kader
-    FROM keluhan_warga kw JOIN ibu i ON i.id = kw.ibu_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
+    SELECT kw.*, i.nama_lengkap, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa, d.nama_bidan_pj, p.nama_kader_pj, p.no_wa_kader
+    FROM keluhan_warga kw JOIN ibu i ON i.id = kw.ibu_id LEFT JOIN desa d ON d.id = i.desa_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE kw.status != 'selesai' ${scopeSql}
     ORDER BY CASE kw.tingkat WHEN 'bahaya' THEN 1 WHEN 'sedang' THEN 2 ELSE 3 END, kw.created_at DESC LIMIT 30
   `).bind(...scopeParams).all();
 
   const nifasRows = await env.DB.prepare(`
     SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.posyandu_id, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
+           d.nama_bidan_pj, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
            n.id AS nifas_id, n.tgl_jadwal AS tgl_jatuh_tempo, ('Nifas ' || n.jenis_kf) AS jenis_jadwal
-    FROM nifas n JOIN ibu i ON i.id = n.ibu_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
+    FROM nifas n JOIN ibu i ON i.id = n.ibu_id LEFT JOIN desa d ON d.id = i.desa_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE n.status_kunjungan = 'terjadwal' AND n.tgl_jadwal <= ? ${scopeSql}
     ORDER BY n.tgl_jadwal ASC LIMIT 50
   `).bind(plus7, ...scopeParams).all();
@@ -237,8 +239,8 @@ export async function onRequestGet({ request, data, env }) {
     SELECT im.id AS imunisasi_id, im.jenis_vaksin, im.fungsi, im.usia_bulan, im.tgl_jadwal AS tgl_jatuh_tempo,
            a.id AS anak_id, a.nama_anak,
            i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.posyandu_id, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader
-    FROM imunisasi im JOIN anak a ON a.id = im.anak_id JOIN ibu i ON i.id = a.ibu_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
+           d.nama_bidan_pj, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader
+    FROM imunisasi im JOIN anak a ON a.id = im.anak_id JOIN ibu i ON i.id = a.ibu_id LEFT JOIN desa d ON d.id = i.desa_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE im.status = 'belum' AND a.status_aktif = 1 AND a.status_meninggal = 0 AND im.tgl_jadwal <= ? ${scopeSql}
     ORDER BY im.tgl_jadwal ASC LIMIT 30
   `).bind(plus7, ...scopeParams).all();
@@ -248,7 +250,7 @@ export async function onRequestGet({ request, data, env }) {
     .map((b) => ({
       ibu_id: b.ibu_id, kode_qr: b.kode_qr, nama_lengkap: b.nama_lengkap, dusun: b.dusun,
       posyandu_id: b.posyandu_id, tipe_kontak: b.tipe_kontak, no_wa: b.no_wa, nama_pemilik_wa: b.nama_pemilik_wa,
-      nama_posyandu: b.nama_posyandu, nama_kader_pj: b.nama_kader_pj, no_wa_kader: b.no_wa_kader,
+      nama_posyandu: b.nama_posyandu, nama_bidan_pj: b.nama_bidan_pj || "", nama_kader_pj: b.nama_kader_pj, no_wa_kader: b.no_wa_kader,
       tgl_jatuh_tempo: b.jadwal_kontrol_berikutnya, jenis_jadwal: `Kontrol ANC (${b.kategori_k})`,
     }));
 
@@ -261,7 +263,7 @@ export async function onRequestGet({ request, data, env }) {
       if (!titipMap.has(key)) {
         titipMap.set(key, {
           posyandu_id: item.posyandu_id, nama_posyandu: item.nama_posyandu || item.dusun || "Wilayah Umum",
-          dusun: item.dusun || "-", nama_kader_pj: item.nama_kader_pj || "Kader Posyandu", no_wa_kader: item.no_wa_kader || "",
+          dusun: item.dusun || "-", nama_bidan_pj: item.nama_bidan_pj || "", nama_kader_pj: item.nama_kader_pj || "Kader Posyandu", no_wa_kader: item.no_wa_kader || "",
           daftar_warga: [],
         });
       }

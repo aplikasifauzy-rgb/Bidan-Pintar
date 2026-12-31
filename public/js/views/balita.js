@@ -1,7 +1,7 @@
 import { apiFetch, loadPosyanduCache, savePosyanduCache } from "../api.js";
 import { exportSingleSheetExcel } from "../excel.js";
 import { openQrScannerModal } from "../qr.js";
-import { buildWaLink, closeModal, debounce, esc, fmtDate, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
+import { buildWaLink, closeModal, debounce, esc, fmtDate, fmtDayDate, getBidanSignature, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
 import { openMasterImunisasiModal } from "./master_imunisasi.js";
 
 const VAKSIN_SCHEDULE_KEY = "sb_jadwal_vaksin_last";
@@ -19,20 +19,55 @@ function saveVaksinSchedule(obj) {
   try { localStorage.setItem(VAKSIN_SCHEDULE_KEY, JSON.stringify(obj)); } catch {}
 }
 
-function buildImunisasiWaLink(anakInfo, imItem, overrideSchedule = null) {
+function buildImunisasiWaLink(anakInfo, imItem, overrideSchedule = null, user = null) {
   const namaIbu = anakInfo.nama_ibu || "Ibu";
   const namaAnak = anakInfo.nama_anak || "Bayi/Balita";
-  const fungsiTxt = imItem.fungsi ? ` (Manfaat: ${imItem.fungsi})` : "";
   const saved = overrideSchedule || loadSavedVaksinSchedule();
   const useSaved = saved && saved.tgl_vaksin && saved.tgl_vaksin >= todayISO();
-  const tglTampil = useSaved ? fmtDate(saved.tgl_vaksin) : fmtDate(imItem.tgl_jadwal);
-  const jamTxt = useSaved && saved.jam_vaksin ? ` pukul ${saved.jam_vaksin}` : "";
-  const lokTxt = useSaved && saved.lokasi_vaksin ? ` di ${saved.lokasi_vaksin}` : " di Posyandu/Bidan";
+  const tglTampil = useSaved ? fmtDayDate(saved.tgl_vaksin) : fmtDayDate(imItem.tgl_jadwal);
+  const jamTampil = useSaved && saved.jam_vaksin ? saved.jam_vaksin : "08.00 - 11.00 WIB";
+  const lokTampil = useSaved && saved.lokasi_vaksin
+    ? saved.lokasi_vaksin
+    : (anakInfo.nama_posyandu ? `Posyandu ${anakInfo.nama_posyandu}` : "Posyandu / Bidan Desa");
+  const sig = getBidanSignature(anakInfo.nama_bidan_pj, user);
 
-  const msg = `Assalamu'alaikum Ibu ${namaIbu}, mengingatkan jadwal imunisasi *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan) untuk ananda *${namaAnak}*${fungsiTxt} pada *${tglTampil}*${jamTxt}${lokTxt}. Mohon hadir membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
   if (anakInfo.tipe_kontak === "kader") {
-    return buildWaLink(anakInfo.no_wa_kader, `Assalamu'alaikum Ibu Kader ${anakInfo.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${namaIbu} (${anakInfo.kode_qr}) untuk imunisasi *${imItem.jenis_vaksin}* ananda *${namaAnak}* pada ${tglTampil}${jamTxt}${lokTxt}.`);
+    const msgKader = [
+      `Assalamu'alaikum Wr. Wb. Ibu Kader ${anakInfo.nama_kader_pj || ""},`,
+      `Semoga Ibu selalu sehat.`,
+      ``,
+      `Mohon bantuan titip sampaikan jadwal imunisasi berikut kepada *Ibu ${namaIbu}* (${anakInfo.kode_qr || "-"}):`,
+      `• Nama Anak : *${namaAnak}*`,
+      `• Vaksin : *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bln)`,
+      `• Hari/Tanggal : *${tglTampil}*`,
+      `• Waktu : ${jamTampil}`,
+      `• Tempat : *${lokTampil}*`,
+      ``,
+      `Mohon diingatkan membawa *Buku KIA (Pink)* ya Bu. Terima kasih banyak atas bantuannya.`,
+      ``,
+      `Salam hangat,`,
+      `*${sig}*`,
+    ].join("\n");
+    return buildWaLink(anakInfo.no_wa_kader, msgKader);
   }
+
+  const msg = [
+    `Assalamu'alaikum Wr. Wb. Bunda *${namaIbu}* yang berbahagia,`,
+    `Semoga Bunda dan ananda *${namaAnak}* selalu dalam keadaan sehat dan ceria.`,
+    ``,
+    `Kami ingin mengingatkan jadwal imunisasi untuk melindungi tumbuh kembang si kecil:`,
+    `• Nama Anak : *${namaAnak}*`,
+    `• Jenis Vaksin : *${imItem.jenis_vaksin}* (usia ${imItem.usia_bulan ?? 0} bulan)`,
+    ...(imItem.fungsi ? [`• Manfaat : ${imItem.fungsi}`] : []),
+    `• Hari/Tanggal : *${tglTampil}*`,
+    `• Waktu : ${jamTampil}`,
+    `• Tempat : *${lokTampil}*`,
+    ``,
+    `Mohon hadir tepat waktu dan jangan lupa membawa *Buku KIA (Pink)* ya Bunda. Sampai jumpa di lokasi!`,
+    ``,
+    `Salam hangat,`,
+    `*${sig}*`,
+  ].join("\n");
   return buildWaLink(anakInfo.no_wa, msg);
 }
 
@@ -71,7 +106,7 @@ export async function openImunisasiAnakModal(anakId, user, onUpdated) {
         ${belum.length === 0 ? `<div class="alert alert-green">Semua jadwal imunisasi ananda sudah lengkap!</div>` : `
           <div class="mobile-card-list" style="margin-bottom:14px;">
             ${belum.map((im) => {
-              const wa = buildImunisasiWaLink(anak, im);
+              const wa = buildImunisasiWaLink(anak, im, null, user);
               const isDue = Number(im.usia_bulan || 0) <= Number(anak.usia_bulan || 0);
               return `
                 <div class="record-card ${isDue ? "kuning" : ""}">
@@ -492,20 +527,31 @@ function openBroadcastVaksinModal(user, { desaId = "", posyanduList = [], initia
         return;
       }
 
+      const namaBidanRef = list.find((x) => x.nama_bidan_pj)?.nama_bidan_pj || "";
+      const sigBroadcast = getBidanSignature(namaBidanRef, user);
+      const tglLengkap = fmtDayDate(tgl);
+
       const broadcastLines = [
-        `Assalamu'alaikum Bapak/Ibu,`,
-        `Mengingatkan jadwal *IMUNISASI / VAKSINASI* pada:`,
-        `📅 Tanggal: *${fmtDate(tgl)}*`,
-        ...(jam ? [`⏰ Jam: *${jam}*`] : []),
-        `📍 Lokasi: *${lokasi}*`,
+        `Assalamu'alaikum Wr. Wb. Ayah & Bunda yang berbahagia,`,
+        `Semoga kita semua beserta buah hati tercinta selalu dalam keadaan sehat wal'afiat.`,
         ``,
-        `Daftar balita yang dijadwalkan vaksin (${list.length} anak):`,
+        `Dengan hangat kami menginformasikan jadwal *IMUNISASI / VAKSINASI BALITA* pada:`,
+        ``,
+        `📅 *Hari / Tanggal* : ${tglLengkap}`,
+        ...(jam ? [`⏰ *Waktu* : ${jam}`] : []),
+        `📍 *Tempat* : ${lokasi}`,
+        ``,
+        `*Daftar Ananda yang Dijadwalkan Vaksin (${list.length} Anak):*`,
         ...list.map((a, idx) => {
           const vNames = a.vaksin_list.map((v) => v.jenis_vaksin).join(", ");
-          return `${idx + 1}. *${a.nama_anak}* (Ibu ${a.nama_ibu}, ${a.usia_bulan} bln) — ${vNames}`;
+          return `${idx + 1}. *${a.nama_anak}* (${a.usia_bulan} bln) — Bunda ${a.nama_ibu}\n    ↳ Vaksin: _${vNames}_`;
         }),
         ``,
-        `Mohon hadir membawa Buku KIA (Pink). Terima kasih — *SAHABAT BUNDA*.`,
+        `Mohon kehadirannya dan jangan lupa membawa *Buku KIA (Pink)* ya Bunda. Apabila ananda sedang kurang sehat atau ada kendala hadir, silakan kabari kami terlebih dahulu.`,
+        ``,
+        `Terima kasih atas perhatian dan kerja samanya.`,
+        `Salam hangat,`,
+        `*${sigBroadcast}*`,
       ];
       const broadcastText = broadcastLines.join("\n");
       const waGroupShareUrl = `https://wa.me/?text=${encodeURIComponent(broadcastText)}`;
@@ -526,9 +572,41 @@ function openBroadcastVaksinModal(user, { desaId = "", posyanduList = [], initia
         <div class="mobile-card-list">
           ${list.map((a) => {
             const vNames = a.vaksin_list.map((v) => v.jenis_vaksin).join(", ");
-            const msgIbu = `Assalamu'alaikum Ibu ${a.nama_ibu}, mengingatkan jadwal imunisasi *${vNames}* untuk ananda *${a.nama_anak}* (${a.usia_bulan} bln) pada *${fmtDate(tgl)}*${jam ? ` pukul ${jam}` : ""} di *${lokasi}*. Mohon membawa Buku KIA. Terima kasih — SAHABAT BUNDA.`;
+            const sigIbu = getBidanSignature(a.nama_bidan_pj, user);
+            const msgIbu = [
+              `Assalamu'alaikum Wr. Wb. Bunda *${a.nama_ibu}* yang berbahagia,`,
+              `Semoga Bunda dan ananda *${a.nama_anak}* selalu sehat dan ceria.`,
+              ``,
+              `Kami ingin mengingatkan jadwal imunisasi untuk ananda:`,
+              `• *Nama Anak* : ${a.nama_anak} (${a.usia_bulan} bln)`,
+              `• *Jenis Vaksin* : ${vNames}`,
+              `• *Hari / Tanggal* : ${tglLengkap}`,
+              ...(jam ? [`• *Waktu* : ${jam}`] : []),
+              `• *Tempat* : ${lokasi}`,
+              ``,
+              `Jangan lupa membawa *Buku KIA (Pink)* ya Bunda. Sampai jumpa di lokasi!`,
+              ``,
+              `Salam hangat,`,
+              `*${sigIbu}*`,
+            ].join("\n");
+            const msgTitip = [
+              `Assalamu'alaikum Wr. Wb. Ibu Kader ${a.nama_kader_pj || ""},`,
+              `Semoga Ibu selalu sehat.`,
+              ``,
+              `Mohon bantuan titip sampaikan jadwal imunisasi kepada *Ibu ${a.nama_ibu}* (${a.kode_qr}):`,
+              `• *Nama Anak* : ${a.nama_anak} (${a.usia_bulan} bln)`,
+              `• *Jenis Vaksin* : ${vNames}`,
+              `• *Hari / Tanggal* : ${tglLengkap}`,
+              ...(jam ? [`• *Waktu* : ${jam}`] : []),
+              `• *Tempat* : ${lokasi}`,
+              ``,
+              `Mohon diingatkan membawa *Buku KIA (Pink)* ya Bu. Terima kasih banyak atas bantuannya.`,
+              ``,
+              `Salam hangat,`,
+              `*${sigIbu}*`,
+            ].join("\n");
             const waLink = a.tipe_kontak === "kader"
-              ? buildWaLink(a.no_wa_kader, `Assalamu'alaikum Ibu Kader ${a.nama_kader_pj || ""}, mohon titip ingatkan Ibu ${a.nama_ibu} (${a.kode_qr}) untuk vaksin *${vNames}* ananda *${a.nama_anak}* pada ${fmtDate(tgl)}${jam ? ` pukul ${jam}` : ""} di ${lokasi}.`)
+              ? buildWaLink(a.no_wa_kader, msgTitip)
               : buildWaLink(a.no_wa, msgIbu);
             return `
               <div class="record-card kuning">

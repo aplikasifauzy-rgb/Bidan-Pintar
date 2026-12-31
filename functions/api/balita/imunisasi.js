@@ -12,8 +12,8 @@ export async function onRequestGet({ request, data, env }) {
   const anakInfo = await env.DB.prepare(`
     SELECT a.id, a.nama_anak, a.tgl_lahir, a.jenis_kelamin, a.desa_id,
            i.id AS ibu_id, i.nama_lengkap AS nama_ibu, i.kode_qr, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           p.nama_kader_pj, p.no_wa_kader
-    FROM anak a JOIN ibu i ON i.id = a.ibu_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
+           d.nama_bidan_pj, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader
+    FROM anak a JOIN ibu i ON i.id = a.ibu_id JOIN desa d ON d.id = a.desa_id LEFT JOIN posyandu p ON p.id = i.posyandu_id
     WHERE a.id = ?
   `).bind(anakId).first();
 

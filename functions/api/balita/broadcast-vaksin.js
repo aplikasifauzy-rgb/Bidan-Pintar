@@ -26,7 +26,7 @@ export async function onRequestGet({ request, data, env }) {
     SELECT im.id AS imunisasi_id, im.jenis_vaksin, im.fungsi, im.usia_bulan AS target_usia_bulan, im.tgl_jadwal,
            a.id AS anak_id, a.nama_anak, a.jenis_kelamin, a.tgl_lahir, a.posyandu_id,
            i.id AS ibu_id, i.nama_lengkap AS nama_ibu, i.kode_qr, i.dusun, i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
-           d.nama_desa, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader
+           d.nama_desa, d.nama_bidan_pj, p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader
     FROM imunisasi im
     JOIN anak a ON a.id = im.anak_id
     JOIN ibu i ON i.id = a.ibu_id
@@ -54,6 +54,7 @@ export async function onRequestGet({ request, data, env }) {
         nama_ibu: r.nama_ibu,
         kode_qr: r.kode_qr,
         nama_desa: r.nama_desa,
+        nama_bidan_pj: r.nama_bidan_pj || "",
         nama_posyandu: r.nama_posyandu || r.dusun || "-",
         dusun: r.dusun || "-",
         tipe_kontak: r.tipe_kontak || "pribadi",

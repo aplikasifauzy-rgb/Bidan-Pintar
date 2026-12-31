@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const user = await env.DB.prepare(`
-    SELECT u.*, d.nama_desa, d.aktif AS desa_aktif, p.nama_posyandu, p.dusun
+    SELECT u.*, d.nama_desa, d.nama_bidan_pj, d.aktif AS desa_aktif, p.nama_posyandu, p.dusun
     FROM users u
     LEFT JOIN desa d ON d.id = u.desa_id
     LEFT JOIN posyandu p ON p.id = u.posyandu_id
@@ -54,6 +54,7 @@ export async function onRequestPost({ request, env }) {
     role: user.role,
     desa_id: user.desa_id,
     nama_desa: user.nama_desa,
+    nama_bidan_pj: user.nama_bidan_pj || "",
     posyandu_id: user.posyandu_id,
     nama_posyandu: user.nama_posyandu,
     dusun: user.dusun,

@@ -10,6 +10,8 @@ import {
   debounce,
   esc,
   fmtDate,
+  fmtDayDate,
+  getBidanSignature,
   openModal,
   refreshIcons,
   showToast,
@@ -311,7 +313,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
                 ${(kLists[filterState.selectedK] || []).length === 0 ? `<small style="color:var(--text-muted);">Tidak ada ibu pada kategori ini.</small>` : `
                   <div class="mobile-card-list">
                     ${(kLists[filterState.selectedK] || []).map((item) => {
-                      const wa = buildReminderWaLink({ ...item, jenis_jadwal: `pemeriksaan ${filterState.selectedK}` });
+                      const wa = buildReminderWaLink({ ...item, jenis_jadwal: `pemeriksaan ${filterState.selectedK}` }, user);
                       return `
                         <div class="record-card ${item.is_risti ? "risti" : ""}">
                           <div class="record-card-top">
@@ -425,7 +427,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
             <h4 style="margin:0 0 8px; color:var(--red);">Keluhan Warga Belum Selesai (${zona_merah.keluhan.length})</h4>
             <div class="mobile-card-list" style="margin-bottom:14px;">
               ${zona_merah.keluhan.map((k) => {
-                const wa = buildWaLink(k.no_wa || k.no_wa_kader, `Halo Ibu ${k.nama_lengkap}, saya Bidan menindaklanjuti keluhan Anda: "${k.isi_keluhan}".`);
+                const wa = buildWaLink(k.no_wa || k.no_wa_kader, `Assalamu'alaikum Wr. Wb. Ibu ${k.nama_lengkap},\nSemoga Ibu segera membaik. Saya ingin menindaklanjuti keluhan yang Ibu sampaikan:\n"${k.isi_keluhan}"\n\nBagaimana kondisi Ibu saat ini? Silakan kabari kami ya Bu.\n\nSalam hangat,\n*${getBidanSignature(k.nama_bidan_pj, user)}*`);
                 return `
                   <div class="record-card risti">
                     <div class="record-card-top">
@@ -450,7 +452,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
           ${zona_merah.risti_hpl.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Tidak ada pasien RESTI pada filter ini.</p>` : `
             <div class="mobile-card-list">
               ${zona_merah.risti_hpl.map((r) => {
-                const wa = buildReminderWaLink({ ...r, jenis_jadwal: "pemantauan RESTI / persiapan persalinan" });
+                const wa = buildReminderWaLink({ ...r, jenis_jadwal: "pemantauan RESTI / persiapan persalinan" }, user);
                 return `
                   <div class="record-card risti">
                     <div class="record-card-top">
@@ -482,9 +484,39 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
             <div class="acc-body">
               <div class="mobile-card-list">
                 ${imunisasi_jatuh_tempo.slice(0, 15).map((im) => {
-                  const msg = `Assalamu'alaikum Ibu ${im.nama_lengkap}, mengingatkan jadwal imunisasi *${im.jenis_vaksin}* (usia ${im.usia_bulan ?? 0} bln) untuk ananda *${im.nama_anak}* pada ${fmtDate(im.tgl_jatuh_tempo)}. ${im.fungsi ? "Manfaat: " + im.fungsi + "." : ""} Terima kasih — SAHABAT BUNDA.`;
+                  const sigIm = getBidanSignature(im.nama_bidan_pj, user);
+                  const tglIm = fmtDayDate(im.tgl_jatuh_tempo);
+                  const lokIm = im.nama_posyandu ? `Posyandu ${im.nama_posyandu}` : "Posyandu / Bidan Desa";
+                  const msg = [
+                    `Assalamu'alaikum Wr. Wb. Bunda *${im.nama_lengkap}* yang berbahagia,`,
+                    `Semoga Bunda dan ananda *${im.nama_anak}* selalu sehat dan ceria.`,
+                    ``,
+                    `Kami ingin mengingatkan jadwal imunisasi untuk si kecil:`,
+                    `• *Nama Anak* : ${im.nama_anak}`,
+                    `• *Jenis Vaksin* : ${im.jenis_vaksin} (usia ${im.usia_bulan ?? 0} bln)`,
+                    ...(im.fungsi ? [`• *Manfaat* : ${im.fungsi}`] : []),
+                    `• *Hari / Tanggal* : ${tglIm}`,
+                    `• *Tempat* : ${lokIm}`,
+                    ``,
+                    `Jangan lupa membawa *Buku KIA (Pink)* ya Bunda. Sampai jumpa di lokasi!`,
+                    ``,
+                    `Salam hangat,`,
+                    `*${sigIm}*`,
+                  ].join("\n");
+                  const msgKaderIm = [
+                    `Assalamu'alaikum Wr. Wb. Ibu Kader ${im.nama_kader_pj || ""},`,
+                    `Mohon bantuan titip sampaikan jadwal imunisasi kepada *Ibu ${im.nama_lengkap}* (${im.kode_qr}):`,
+                    `• *Nama Anak* : ${im.nama_anak}`,
+                    `• *Jenis Vaksin* : ${im.jenis_vaksin}`,
+                    `• *Hari / Tanggal* : ${tglIm}`,
+                    `• *Tempat* : ${lokIm}`,
+                    ``,
+                    `Terima kasih banyak atas bantuannya.`,
+                    `Salam hangat,`,
+                    `*${sigIm}*`,
+                  ].join("\n");
                   const wa = im.tipe_kontak === "kader"
-                    ? buildWaLink(im.no_wa_kader, `Assalamu'alaikum Ibu Kader, mohon titip ingatkan Ibu ${im.nama_lengkap} untuk imunisasi ${im.jenis_vaksin} ananda ${im.nama_anak}.`)
+                    ? buildWaLink(im.no_wa_kader, msgKaderIm)
                     : buildWaLink(im.no_wa, msg);
                   return `
                     <div class="record-card kuning">
@@ -513,7 +545,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
           ${zona_kuning.length === 0 ? `<p style="color:var(--text-muted); margin:0;">Semua jadwal minggu ini aman terkendali.</p>` : `
             <div class="mobile-card-list">
               ${zona_kuning.map((z) => {
-                const wa = buildReminderWaLink(z);
+                const wa = buildReminderWaLink(z, user);
                 return `
                   <div class="record-card kuning">
                     <div class="record-card-top">
@@ -546,7 +578,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
             </div>
             <div class="mobile-card-list">
               ${titip_pesan_kader.map((g) => {
-                const waKader = buildTitipKaderWaLink(g);
+                const waKader = buildTitipKaderWaLink(g, user);
                 return `
                   <div class="record-card">
                     <div class="record-card-top">

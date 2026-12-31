@@ -260,18 +260,20 @@ export async function renderAkunIbuView(container, user, { initialPosyanduId = "
                 <div class="record-card ${isZeroHp ? "kuning" : ""}">
                   <div class="record-card-top">
                     <div>
-                      <strong>${esc(r.nama_lengkap)}</strong>
-                      <span class="badge badge-navy">${esc(r.kode_qr)}</span>
-                      <span class="badge ${sb.cls}">${esc(sb.label)}</span>
-                      ${isZeroHp ? `<span class="badge badge-red">Tanpa HP (Diatur Kader)</span>` : `<span class="badge badge-green">${r.tipe_kontak === "keluarga" ? "HP Keluarga" : "HP Pribadi"}</span>`}
-                      <span class="badge badge-navy">Anak: ${Number(r.total_anak || 0)}</span>
-                      ${Number(r.pending_hamil_baru || 0) > 0 ? `<span class="badge badge-gold">Menunggu Konfirmasi Hamil</span>` : ""}
-                      ${Number(r.pending_lahir_baru || 0) > 0 ? `<span class="badge badge-gold">Menunggu Konfirmasi Lahir</span>` : ""}
-                      <div style="font-size:0.82rem; color:var(--text-muted); margin-top:3px;">
-                        NIK: <strong>${esc(r.nik || "Belum diisi")}</strong> • Tgl Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong> • ${esc(r.nama_posyandu || r.dusun || "-")}
+                      <strong style="font-size:1.02rem;">${esc(r.nama_lengkap)}</strong>
+                      <div style="font-size:0.84rem; color:var(--text-muted); margin-top:2px;">
+                        ${esc(r.kode_qr)} • ${esc(r.nama_posyandu || r.dusun || "-")} • Anak: <strong>${Number(r.total_anak || 0)}</strong>
+                      </div>
+                      <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">
+                        NIK: <strong>${esc(r.nik || "Belum diisi")}</strong> • Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong>
                       </div>
                       ${hasActiveHamil ? `<div style="font-size:0.82rem; color:var(--navy); margin-top:2px;">Hamil aktif: <strong>${esc(r.kategori_k || "K1")}</strong> (UK ${r.usia_kehamilan_minggu} mg • HPL ${fmtDate(r.hpl)})</div>` : ""}
-                      ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Riwayat Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
+                      ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
+                      ${(Number(r.pending_hamil_baru || 0) > 0 || Number(r.pending_lahir_baru || 0) > 0) ? `<div style="font-size:0.82rem; color:var(--navy); font-weight:600; margin-top:2px;">⏳ Menunggu konfirmasi Bidan (${Number(r.pending_hamil_baru || 0) > 0 ? "Hamil Baru" : "Kelahiran"})</div>` : ""}
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                      <span class="badge ${sb.cls}">${esc(sb.label)}</span>
+                      ${isZeroHp ? `<span class="badge badge-red">Tanpa HP</span>` : ""}
                     </div>
                   </div>
                   <div class="record-card-actions">

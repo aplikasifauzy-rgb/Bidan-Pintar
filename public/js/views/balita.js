@@ -242,11 +242,11 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
                     NIK Ibu: ${b.nik_ibu ? `<strong>${esc(b.nik_ibu)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}
                     • NIK Anak: ${b.nik_anak ? `<strong>${esc(b.nik_anak)}</strong>` : `<span style="color:var(--red); font-weight:600;">Belum ada</span>`}
                   </div>
-                  <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
+                  <div style="margin-top:4px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <span class="badge badge-navy">Imunisasi: ${doneIm}/${totIm}</span>
                     ${isDead
                       ? `<span class="badge badge-red">Meninggal (${fmtDate(b.tgl_meninggal)})</span>`
-                      : (is5Plus ? `<span class="badge badge-gold">&ge; 5 Tahun</span>` : `<span class="badge badge-green">Aktif</span>`)}
+                      : (is5Plus ? `<span class="badge badge-gold">&ge; 5 Tahun</span>` : "")}
                   </div>
                 </div>
               </div>

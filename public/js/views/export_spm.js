@@ -9,14 +9,14 @@ async function copyTableAsTSV(rows, label) {
     showToast(`Tidak ada data ${label} untuk disalin.`, "info");
     return;
   }
-  const keys = Object.keys(rows[0]);
-  const lines = [
-    keys.join("\t"),
-    ...rows.map((r) => keys.map((k) => String(r[k] ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")),
-  ];
+  // Tanpa baris header dan tanpa kolom NO (nomor urut) agar siap tempel langsung ke template Google Sheets
+  const keys = Object.keys(rows[0]).filter((k) => k.trim().toUpperCase() !== "NO");
+  const lines = rows.map((r) =>
+    keys.map((k) => String(r[k] ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")
+  );
   try {
     await navigator.clipboard.writeText(lines.join("\n"));
-    showToast(`${rows.length} baris ${label} tersalin! Silakan Paste (Ctrl+V) di Google Sheets.`, "success");
+    showToast(`${rows.length} baris data ${label} tersalin (tanpa header & nomor)! Silakan Paste (Ctrl+V) langsung di kolom Nama.`, "success");
   } catch {
     showToast("Gagal menyalin otomatis. Gunakan tombol Download Excel (.xlsx).", "error");
   }
@@ -215,7 +215,7 @@ export async function renderExportSpmView(container, user) {
         box.innerHTML = `
           <div class="alert alert-gold">
             <i data-lucide="info"></i>
-            <div>Menampilkan laporan SPM <strong>${esc(periodeLabel)}</strong>. Klik <strong>Salin Tabel</strong> lalu <strong>Paste (Ctrl+V)</strong> langsung ke Google Sheets, atau <strong>Download .xlsx</strong> (kolom NIK &amp; No. KK otomatis diformat Teks).</div>
+            <div>Menampilkan laporan SPM <strong>${esc(periodeLabel)}</strong>. Klik <strong>Salin Data</strong> (otomatis tanpa header &amp; tanpa kolom nomor) lalu <strong>Paste (Ctrl+V)</strong> langsung di baris data Google Sheets. Untuk versi lengkap dengan header &amp; nomor, gunakan <strong>Download .xlsx</strong>.</div>
           </div>
           <div class="mobile-card-list">
             ${sheets.map((s) => `
@@ -223,7 +223,7 @@ export async function renderExportSpmView(container, user) {
                 <div class="record-card-top">
                   <div><strong>${esc(s.title)}</strong><br><small style="color:var(--text-muted);">${s.rows.length} baris data (${esc(res.start_date)} s/d ${esc(res.end_date)})</small>${s.note ? `<div style="margin-top:4px;"><span class="badge badge-gold">${esc(s.note)}</span></div>` : ""}</div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button class="btn btn-outline btn-sm btn-copy-spm" data-key="${s.key}" data-title="${esc(s.title)}"><i data-lucide="copy"></i> Salin Tabel</button>
+                    <button class="btn btn-outline btn-sm btn-copy-spm" data-key="${s.key}" data-title="${esc(s.title)}"><i data-lucide="copy"></i> Salin Data</button>
                     <button class="btn btn-excel btn-sm btn-dl-spm" data-key="${s.key}" data-fname="${s.fname}"><i data-lucide="download"></i> Download .xlsx</button>
                   </div>
                 </div>

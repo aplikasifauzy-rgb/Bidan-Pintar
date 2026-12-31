@@ -1048,12 +1048,12 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
               <div class="record-card ${r.is_risti ? "risti" : ""}">
                 <div class="record-card-top">
                   <div>
-                    <strong>${esc(r.nama_lengkap)}</strong>
-                    <span class="badge badge-navy">${esc(r.kode_qr)}</span>
-                    ${r.kategori_k ? `<span class="badge badge-gold">${esc(r.kategori_k)}</span>` : ""}
+                    <strong style="font-size:1.02rem;">${esc(r.nama_lengkap)}</strong>
+                    <div style="font-size:0.84rem; color:var(--text-muted); margin-top:2px;">
+                      ${esc(r.kode_qr)} • ${esc(r.nama_posyandu || r.dusun || "-")} • ${r.hpht ? `<strong>${esc(r.kategori_k || "K1")}</strong> (${r.usia_kehamilan_minggu} mg, HPL ${fmtDate(r.hpl)})` : esc(r.status_kia)}
+                    </div>
                     <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">NIK: <strong>${esc(r.nik || "-")}</strong> • Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong></div>
-                    <div style="font-size:0.84rem; color:var(--text-muted);">${esc(r.nama_posyandu || r.dusun || "-")} • ${r.hpht ? `UK ${r.usia_kehamilan_minggu} mg (HPL ${fmtDate(r.hpl)})` : esc(r.status_kia)}</div>
-                    ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Riwayat Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
+                    ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
                   </div>
                   ${Number(r.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Aman</span>`)}
                 </div>
@@ -1466,23 +1466,24 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
     const isBidanOrAdmin = ["super_admin", "bidan_desa"].includes(user.role);
 
     openModal(`Rekam KIA — Ibu ${ibu.nama_lengkap} (${ibu.kode_qr})`, `
-      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <div>
-          <span class="badge badge-navy">${esc(ibu.kode_qr)}</span>
-          <span class="badge badge-gold">Desa ${esc(ibu.nama_desa)}</span>
-          <span class="badge ${ibu.status_verifikasi === "terverifikasi" ? "badge-green" : "badge-red"}">${esc(ibu.status_verifikasi)}</span>
+      ${ibu.status_verifikasi === "menunggu" ? `
+        <div class="alert alert-gold" style="margin-bottom:12px; align-items:center;">
+          <i data-lucide="clock"></i>
+          <div style="flex:1;"><strong>Pendaftaran Menunggu Persetujuan Bidan Desa</strong></div>
+          ${isBidanOrAdmin ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm"><i data-lucide="check"></i> Setujui Pengajuan</button>` : `<span class="badge badge-gold">Preview</span>`}
         </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${isBidanOrAdmin && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
-          ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Bidan</span>` : ""}
-          ${!hamilAktif && Number(ibu.status_meninggal) !== 1 && ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-mulai-hamil-baru" class="btn btn-accent btn-sm"><i data-lucide="heart-handshake"></i> ${isBidanOrAdmin ? "+ Mulai Hamil Baru" : "+ Lapor Hamil Baru"}</button>` : ""}
+      ` : ""}
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <div style="font-size:0.86rem; color:var(--text-muted);">
+          <strong>${esc(ibu.kode_qr)}</strong> • Desa ${esc(ibu.nama_desa)}
+          ${Number(ibu.status_meninggal) === 1 ? ` • <span class="badge badge-red">Meninggal (${fmtDate(ibu.tgl_meninggal)})</span>` : ""}
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           ${isBidanOrAdmin ? `<button id="btn-atur-resti" class="btn btn-danger btn-sm"><i data-lucide="shield-alert"></i> Atur RESTI &amp; Penyakit</button>` : ""}
           ${isBidanOrAdmin ? `<button id="btn-edit-profil-ibu" class="btn btn-primary btn-sm"><i data-lucide="pencil"></i> Edit Profil Ibu</button>` : ""}
-          ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Edit NIK</button>
-          <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
-          ${isBidanOrAdmin ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
-          ${Number(ibu.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal (${fmtDate(ibu.tgl_meninggal)})</span>` : (isBidanOrAdmin ? `<button id="btn-ibu-meninggal" class="btn btn-outline btn-sm">Catat Meninggal</button>` : "")}
-          ${isBidanOrAdmin ? `<button id="btn-ibu-hapus" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i> Hapus Ibu</button>` : ""}
+          ${hamilAktif && isBidanOrAdmin ? `<button id="btn-top-persalinan" class="btn btn-accent btn-sm"><i data-lucide="sparkles"></i> Catat Persalinan</button>` : ""}
+          ${!hamilAktif && Number(ibu.status_meninggal) !== 1 && ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-mulai-hamil-baru" class="btn btn-accent btn-sm"><i data-lucide="heart-handshake"></i> ${isBidanOrAdmin ? "+ Mulai Hamil Baru" : "+ Lapor Hamil Baru"}</button>` : ""}
         </div>
       </div>
 
@@ -1629,6 +1630,30 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           `).join("")}
         </div>
       `}
+
+      ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `
+        <details class="bp-accordion accent-red" style="margin-top:16px;">
+          <summary>
+            <div class="acc-left">
+              <span class="icon-badge red"><i data-lucide="alert-triangle"></i></span>
+              <span>Aksi Lainnya / Berbahaya ${isBidanOrAdmin ? "(Pindah Desa, Meninggal, Hapus)" : "(Lengkapi NIK & Tgl Lahir)"}</span>
+            </div>
+            <i data-lucide="chevron-down" class="acc-chevron"></i>
+          </summary>
+          <div class="acc-body">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              ${user.role === "kader_posyandu" ? `
+                <button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Lengkapi / Edit NIK</button>
+                <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>
+              ` : ""}
+              ${isBidanOrAdmin ? `<button id="btn-pindah-desa" class="btn btn-outline btn-sm"><i data-lucide="truck"></i> Pindah Desa</button>` : ""}
+              ${isBidanOrAdmin && Number(ibu.status_meninggal) !== 1 ? `<button id="btn-ibu-meninggal" class="btn btn-outline btn-sm"><i data-lucide="file-x"></i> Catat Meninggal</button>` : ""}
+              ${isBidanOrAdmin ? `<button id="btn-ibu-hapus" class="btn btn-danger btn-sm"><i data-lucide="trash-2"></i> Hapus Ibu</button>` : ""}
+            </div>
+            ${isBidanOrAdmin ? `<small style="display:block; margin-top:8px; color:var(--text-muted);">Edit NIK &amp; Tanggal Lahir kini disatukan di tombol <strong>Edit Profil Ibu</strong> di bagian atas.</small>` : ""}
+          </div>
+        </details>
+      ` : ""}
     `);
 
     document.querySelectorAll(".btn-detail-imun-anak").forEach((b) => {
@@ -1650,6 +1675,19 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
     const btnMulaiHamil = document.getElementById("btn-mulai-hamil-baru");
     if (btnMulaiHamil) {
       btnMulaiHamil.onclick = () => openLaporHamilBaruModal({ ...ibu, total_anak: anak.length }, user, () => { openIbuDetailModal(ibuId, user, onUpdated); if (onUpdated) onUpdated(); });
+    }
+
+    const btnTopPers = document.getElementById("btn-top-persalinan");
+    if (btnTopPers) {
+      btnTopPers.onclick = () => {
+        const fPers = document.getElementById("form-persalinan");
+        const fAnc = document.getElementById("form-anc");
+        if (fAnc) fAnc.classList.add("hidden");
+        if (fPers) {
+          fPers.classList.remove("hidden");
+          fPers.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      };
     }
 
     const btnAturResti = document.getElementById("btn-atur-resti");

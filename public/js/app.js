@@ -69,9 +69,9 @@ function getMenuForRole(role) {
       : [{ id: "siklus_hidup", label: "Laporan Siklus Hidup", icon: "external-link" }];
     return [
       { id: "radar", label: "Radar", icon: "radar" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
       ...kaderLinks,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
@@ -80,11 +80,11 @@ function getMenuForRole(role) {
   if (role === "bidan_desa") {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
       { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
       { id: "laporan", label: "Arsip & Excel", icon: "archive" },
@@ -95,10 +95,10 @@ function getMenuForRole(role) {
   if (role === "bidan_koordinator") {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
       { id: "laporan", label: "Arsip & Excel", icon: "archive" },
@@ -108,19 +108,58 @@ function getMenuForRole(role) {
   }
   return [
     { id: "radar", label: "Radar", icon: "radar" },
+    { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
     { id: "admin", label: "Master Admin", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
     { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
     { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
     { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
-    { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
     { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
     { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
     { id: "laporan", label: "Arsip & Excel", icon: "archive" },
     ...dynMenus,
     { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
   ];
+}
+
+let routeHistory = [];
+
+function navigateTo(targetRoute, params = {}, { pushHistory = true } = {}) {
+  if (!currentUser) return;
+  const menu = getMenuForRole(currentUser.role);
+  const nextRoute = menu.some((m) => m.id === targetRoute) ? targetRoute : menu[0].id;
+  if (pushHistory && currentRoute && currentRoute !== nextRoute) {
+    routeHistory.push({ route: currentRoute, params: { ...routeParams } });
+    if (routeHistory.length > 30) routeHistory.shift();
+    try {
+      window.history.pushState({ sbRoute: nextRoute, sbParams: params }, "", `#${nextRoute}`);
+    } catch {}
+  } else if (pushHistory && !currentRoute) {
+    try {
+      window.history.replaceState({ sbRoute: nextRoute, sbParams: params }, "", `#${nextRoute}`);
+    } catch {}
+  }
+  currentRoute = nextRoute;
+  routeParams = params || {};
+  renderShell();
+}
+
+function goBackRoute() {
+  if (!currentUser) return;
+  if (routeHistory.length > 0) {
+    const prev = routeHistory.pop();
+    currentRoute = prev.route;
+    routeParams = prev.params || {};
+    renderShell();
+    return;
+  }
+  const menu = getMenuForRole(currentUser.role);
+  if (currentRoute !== menu[0].id) {
+    currentRoute = menu[0].id;
+    routeParams = {};
+    renderShell();
+  }
 }
 
 function renderShell() {
@@ -178,6 +217,11 @@ function renderShell() {
             <button id="btn-open-sidebar" class="topbar-menu-btn" type="button" aria-label="Buka Menu">
               <i data-lucide="menu"></i>
             </button>
+            ${(routeHistory.length > 0 || currentRoute !== menu[0].id) ? `
+              <button id="btn-topbar-back" class="topbar-menu-btn" type="button" aria-label="Kembali ke Menu Sebelumnya" title="Kembali">
+                <i data-lucide="arrow-left"></i>
+              </button>
+            ` : ""}
             <div class="topbar-logo-box"><img src="/icons/logo.png" alt="Logo" /></div>
             <div class="topbar-title-wrap">
               <h1>${esc(activeMenu.label)}</h1>
@@ -222,12 +266,22 @@ function renderShell() {
   if (btnClose) btnClose.onclick = closeDrawer;
   if (backdropEl) backdropEl.onclick = closeDrawer;
 
+  const btnTopBack = document.getElementById("btn-topbar-back");
+  if (btnTopBack) {
+    btnTopBack.onclick = () => {
+      closeDrawer();
+      if (routeHistory.length > 0) {
+        window.history.back();
+      } else {
+        goBackRoute();
+      }
+    };
+  }
+
   appEl.querySelectorAll("[data-route]").forEach((btn) => {
     btn.onclick = () => {
       closeDrawer();
-      currentRoute = btn.dataset.route;
-      routeParams = {};
-      renderShell();
+      navigateTo(btn.dataset.route, {}, { pushHistory: true });
     };
   });
 
@@ -249,6 +303,8 @@ function renderShell() {
     userDynamicLinks = [];
     currentRoute = "";
     routeParams = {};
+    routeHistory = [];
+    try { window.history.replaceState({ sbLoggedOut: true }, "", "#login"); } catch {}
     showToast("Anda telah keluar dari akun.", "info");
     showLogin();
   };
@@ -260,9 +316,7 @@ function renderShell() {
   else if (currentRoute === "radar") {
     renderRadarView(contentEl, currentUser, {
       onNavigate: (targetRoute) => {
-        currentRoute = targetRoute;
-        routeParams = {};
-        renderShell();
+        navigateTo(targetRoute, {}, { pushHistory: true });
       },
     });
   }
@@ -270,9 +324,7 @@ function renderShell() {
   else if (currentRoute === "posyandu") {
     renderPosyanduView(contentEl, currentUser, {
       onNavigateFiltered: (targetRoute, posyanduId) => {
-        currentRoute = targetRoute;
-        routeParams = { initialPosyanduId: posyanduId };
-        renderShell();
+        navigateTo(targetRoute, { initialPosyanduId: posyanduId }, { pushHistory: true });
       },
     });
   }
@@ -307,7 +359,10 @@ function showLogin() {
       currentUser = user;
       currentRoute = "";
       routeParams = {};
+      routeHistory = [];
       await loadDynamicLinksForUser(user);
+      const firstMenu = getMenuForRole(user.role)[0]?.id || "radar";
+      try { window.history.replaceState({ sbRoute: firstMenu, sbParams: {} }, "", `#${firstMenu}`); } catch {}
       renderShell();
     },
   });
@@ -323,6 +378,28 @@ async function bootstrap() {
   document.getElementById("modal-close").onclick = closeModal;
   document.getElementById("modal-backdrop").addEventListener("click", (e) => {
     if (e.target.id === "modal-backdrop") closeModal();
+  });
+
+  // Dukung tombol Back HP/Browser untuk kembali ke menu sebelumnya (atau menutup modal dulu)
+  window.addEventListener("popstate", (event) => {
+    if (!currentUser) return;
+    const modalBackdrop = document.getElementById("modal-backdrop");
+    if (modalBackdrop && !modalBackdrop.classList.contains("hidden")) {
+      closeModal();
+      try {
+        window.history.pushState({ sbRoute: currentRoute, sbParams: routeParams }, "", `#${currentRoute}`);
+      } catch {}
+      return;
+    }
+    const st = event.state;
+    if (st && st.sbRoute) {
+      if (routeHistory.length > 0) routeHistory.pop();
+      currentRoute = st.sbRoute;
+      routeParams = st.sbParams || {};
+      renderShell();
+    } else {
+      goBackRoute();
+    }
   });
 
   try {

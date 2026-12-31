@@ -38,7 +38,7 @@ export async function onRequestGet({ request, data, env }) {
   const balitaScopeSql = balitaFilters.length ? `AND ${balitaFilters.join(" AND ")}` : "";
 
   const allBumilRes = await env.DB.prepare(`
-    SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.rt, i.posyandu_id, i.status_verifikasi,
+    SELECT i.id AS ibu_id, i.kode_qr, i.nama_lengkap, i.dusun, i.rt, i.posyandu_id, i.status_verifikasi, i.riwayat_penyakit, i.riwayat_alergi,
            i.tipe_kontak, i.no_wa, i.nama_pemilik_wa,
            p.nama_posyandu, p.nama_kader_pj, p.no_wa_kader,
            k.id AS kehamilan_id, k.hpht, k.hpl, k.is_risti, k.faktor_risti, k.k_monitor_json, k.jadwal_kontrol_berikutnya
@@ -92,6 +92,8 @@ export async function onRequestGet({ request, data, env }) {
     hpl: b.hpl,
     is_risti: b.is_resti_efektif,
     faktor_risti: b.faktor_risti || (b.is_resti_efektif ? "HPL <= 14 hari" : ""),
+    riwayat_penyakit: b.riwayat_penyakit || "",
+    riwayat_alergi: b.riwayat_alergi || "",
     tipe_kontak: b.tipe_kontak,
     no_wa: b.no_wa,
     no_wa_kader: b.no_wa_kader,

@@ -144,8 +144,13 @@ export async function onRequestPost({ request, data, env }) {
 
   if (!isBalitaMode && body.hpht) {
     const hpl = calcHPL(body.hpht);
-    await env.DB.prepare("INSERT INTO kehamilan (ibu_id, desa_id, kehamilan_ke, hpht, hpl, status_aktif) VALUES (?, ?, ?, ?, ?, 1)")
-      .bind(ibuId, desaId, Number(body.kehamilan_ke || 1), body.hpht, hpl).run();
+    const rPenyakit = body.riwayat_penyakit ? String(body.riwayat_penyakit).trim() : "";
+    const isRistiInit = (Number(body.is_risti) === 1 || Boolean(body.faktor_risti)) ? 1 : 0;
+    const faktorRistiInit = isRistiInit
+      ? (String(body.faktor_risti || "").trim() || (rPenyakit ? `Penyakit penyerta: ${rPenyakit}` : "Risiko tinggi"))
+      : null;
+    await env.DB.prepare("INSERT INTO kehamilan (ibu_id, desa_id, kehamilan_ke, hpht, hpl, is_risti, faktor_risti, status_aktif) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")
+      .bind(ibuId, desaId, Number(body.kehamilan_ke || 1), body.hpht, hpl, isRistiInit, faktorRistiInit).run();
   }
 
   if (body.nama_anak && body.tgl_lahir_anak) {

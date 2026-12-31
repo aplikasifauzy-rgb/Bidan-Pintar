@@ -161,6 +161,46 @@ export async function onRequestPut({ params, request, data, env }) {
     return jsonResponse({ ok: true, message: `Status pengajuan ibu diperbarui menjadi ${status}.` });
   }
 
+  if (body.action === "update_resti") {
+    if (!["super_admin", "bidan_desa"].includes(data.session.role)) {
+      return jsonResponse({ error: "Hanya Bidan Desa / Super Admin yang dapat memperbarui status RESTI." }, 403);
+    }
+    const riwayatPenyakit = body.riwayat_penyakit !== undefined
+      ? (String(body.riwayat_penyakit).trim() || null)
+      : existing.riwayat_penyakit;
+    const riwayatAlergi = body.riwayat_alergi !== undefined
+      ? (String(body.riwayat_alergi).trim() || null)
+      : existing.riwayat_alergi;
+
+    await env.DB.prepare(`
+      UPDATE ibu
+      SET riwayat_penyakit = ?,
+          riwayat_alergi = ?,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).bind(riwayatPenyakit, riwayatAlergi, ibuId).run();
+
+    const activeK = await env.DB.prepare("SELECT id FROM kehamilan WHERE ibu_id = ? AND status_aktif = 1 ORDER BY id DESC LIMIT 1").bind(ibuId).first();
+    if (activeK && (body.is_risti !== undefined || body.faktor_risti !== undefined)) {
+      const isRisti = Number(body.is_risti) === 1 ? 1 : 0;
+      const faktorRisti = isRisti
+        ? (String(body.faktor_risti || "").trim() || (riwayatPenyakit ? `Penyakit penyerta: ${riwayatPenyakit}` : "Risiko tinggi (ditandai Bidan)"))
+        : null;
+      await env.DB.prepare(`
+        UPDATE kehamilan
+        SET is_risti = ?,
+            faktor_risti = ?,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).bind(isRisti, faktorRisti, activeK.id).run();
+    }
+
+    return jsonResponse({
+      ok: true,
+      message: "Riwayat penyakit & status RESTI berhasil diperbarui.",
+    });
+  }
+
   // Update profil standar (termasuk melengkapi NIK dari Daftar Kilat)
   const nik = body.nik !== undefined ? (String(body.nik).replace(/\D/g, "") || null) : existing.nik;
   if (nik && nik !== existing.nik) {
@@ -182,6 +222,8 @@ export async function onRequestPut({ params, request, data, env }) {
         rt = ?,
         rw = ?,
         gol_darah = COALESCE(?, gol_darah),
+        riwayat_penyakit = ?,
+        riwayat_alergi = ?,
         tipe_kontak = COALESCE(?, tipe_kontak),
         no_wa = ?,
         nama_pemilik_wa = ?,
@@ -199,12 +241,27 @@ export async function onRequestPut({ params, request, data, env }) {
     body.rt !== undefined ? (String(body.rt).trim() || null) : existing.rt,
     body.rw !== undefined ? (String(body.rw).trim() || null) : existing.rw,
     body.gol_darah || null,
+    body.riwayat_penyakit !== undefined ? (String(body.riwayat_penyakit).trim() || null) : existing.riwayat_penyakit,
+    body.riwayat_alergi !== undefined ? (String(body.riwayat_alergi).trim() || null) : existing.riwayat_alergi,
     body.tipe_kontak || null,
     body.no_wa !== undefined ? (String(body.no_wa).trim() || null) : existing.no_wa,
     body.nama_pemilik_wa !== undefined ? (String(body.nama_pemilik_wa).trim() || null) : existing.nama_pemilik_wa,
     body.catatan_bidan !== undefined ? (String(body.catatan_bidan).trim() || null) : existing.catatan_bidan,
     ibuId
   ).run();
+
+  if (body.is_risti !== undefined || body.faktor_risti !== undefined) {
+    const activeKR = await env.DB.prepare("SELECT id FROM kehamilan WHERE ibu_id = ? AND status_aktif = 1 ORDER BY id DESC LIMIT 1").bind(ibuId).first();
+    if (activeKR) {
+      const isRisti = Number(body.is_risti) === 1 ? 1 : 0;
+      const rPenyakit = body.riwayat_penyakit !== undefined ? String(body.riwayat_penyakit).trim() : (existing.riwayat_penyakit || "");
+      const faktorRisti = isRisti
+        ? (String(body.faktor_risti || "").trim() || (rPenyakit ? `Penyakit penyerta: ${rPenyakit}` : "Risiko tinggi (ditandai Bidan)"))
+        : null;
+      await env.DB.prepare("UPDATE kehamilan SET is_risti = ?, faktor_risti = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(isRisti, faktorRisti, activeKR.id).run();
+    }
+  }
 
   if (body.hpht) {
     const activeK = await env.DB.prepare("SELECT id FROM kehamilan WHERE ibu_id = ? AND status_aktif = 1").bind(ibuId).first();

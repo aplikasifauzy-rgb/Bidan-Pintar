@@ -70,8 +70,8 @@ function getMenuForRole(role) {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "rekap", label: "Input Laporan", icon: "clipboard-list" },
       ...kaderLinks,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
@@ -81,13 +81,13 @@ function getMenuForRole(role) {
     return [
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
-      { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
-      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
+      { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       ...dynMenus,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
@@ -97,11 +97,11 @@ function getMenuForRole(role) {
       { id: "radar", label: "Radar", icon: "radar" },
       { id: "koordinator", label: "Rekap Desa", icon: "map" },
       { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
+      { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
       { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
-      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+      { id: "laporan", label: "Arsip & Excel", icon: "archive" },
       ...dynMenus,
       { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
     ];
@@ -111,12 +111,15 @@ function getMenuForRole(role) {
     { id: "admin", label: "Master Admin", icon: "shield" },
     { id: "koordinator", label: "Rekap Desa", icon: "map" },
     { id: "ibu", label: "Ibu Hamil", icon: "heart-handshake" },
-    { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
+    { id: "nifas", label: "Persalinan & Nifas", icon: "heart-pulse" },
     { id: "balita", label: "Balita & Imunisasi", icon: "baby" },
+    { id: "posyandu", label: "Posyandu & Kader", icon: "map-pin" },
+    { id: "akun_ibu", label: "Akun Ibu", icon: "users" },
     { id: "rekap", label: "Rekap Bulanan", icon: "clipboard-list" },
-    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
     { id: "spm", label: "Export SPM & ANC", icon: "file-spreadsheet" },
+    { id: "laporan", label: "Arsip & Excel", icon: "archive" },
     ...dynMenus,
+    { id: "akun", label: "Pengaturan Akun", icon: "user-cog" },
   ];
 }
 

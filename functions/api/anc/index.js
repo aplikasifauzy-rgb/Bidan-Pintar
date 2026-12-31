@@ -87,15 +87,25 @@ export async function onRequestPost({ request, data, env }) {
     data.session.id
   ).run();
 
+  const prevIsRisti = Number(kehamilan.is_risti || 0) === 1;
+  const prevFaktor = String(kehamilan.faktor_risti || "").trim();
+  const finalIsRisti = (risti.is_risti === 1 || prevIsRisti) ? 1 : 0;
+  let finalFaktor = prevFaktor || null;
+  if (risti.is_risti === 1 && risti.alasan_risti) {
+    finalFaktor = prevFaktor && !prevFaktor.includes(risti.alasan_risti)
+      ? `${prevFaktor}; ${risti.alasan_risti}`
+      : risti.alasan_risti;
+  }
+
   await env.DB.prepare(`
     UPDATE kehamilan
     SET is_risti = ?,
         status_tt = COALESCE(?, status_tt),
-        faktor_risti = CASE WHEN ? = 1 THEN ? ELSE faktor_risti END,
+        faktor_risti = ?,
         jadwal_kontrol_berikutnya = COALESCE(?, jadwal_kontrol_berikutnya),
         updated_at = datetime('now')
     WHERE id = ?
-  `).bind(risti.is_risti, body.status_tt || null, risti.is_risti, risti.alasan_risti || null, body.jadwal_kontrol_berikutnya || null, kehamilanId).run();
+  `).bind(finalIsRisti, body.status_tt || null, finalFaktor, body.jadwal_kontrol_berikutnya || null, kehamilanId).run();
 
   return jsonResponse({
     ok: true,
@@ -209,6 +219,13 @@ export async function onRequestPut({ request, data, env }) {
   ).bind(existing.kehamilan_id).first();
 
   if (latestAnc) {
+    const kehNow = await env.DB.prepare("SELECT is_risti, faktor_risti FROM kehamilan WHERE id = ?").bind(existing.kehamilan_id).first();
+    const prevManual = Number(kehNow?.is_risti || 0) === 1 && String(kehNow?.faktor_risti || "").trim();
+    const finalRistiPut = (Number(latestAnc.is_risti) === 1 || prevManual) ? 1 : 0;
+    let finalFaktorPut = latestAnc.is_risti ? (latestAnc.alasan_risti || null) : (prevManual ? kehNow.faktor_risti : null);
+    if (Number(latestAnc.is_risti) === 1 && prevManual && latestAnc.alasan_risti && !String(kehNow.faktor_risti).includes(latestAnc.alasan_risti)) {
+      finalFaktorPut = `${kehNow.faktor_risti}; ${latestAnc.alasan_risti}`;
+    }
     await env.DB.prepare(`
       UPDATE kehamilan
       SET is_risti = ?,
@@ -218,9 +235,9 @@ export async function onRequestPut({ request, data, env }) {
           updated_at = datetime('now')
       WHERE id = ?
     `).bind(
-      latestAnc.is_risti,
+      finalRistiPut,
       latestAnc.status_tt || null,
-      latestAnc.is_risti ? (latestAnc.alasan_risti || null) : null,
+      finalFaktorPut,
       latestAnc.jadwal_kontrol_berikutnya || null,
       existing.kehamilan_id
     ).run();

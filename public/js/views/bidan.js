@@ -462,6 +462,7 @@ export async function renderRadarView(container, user, { onNavigate } = {}) {
                       </div>
                     </div>
                     <div style="font-size:0.88rem; color:var(--red); font-weight:600;">${esc(r.faktor_risti || "HPL <= 14 hari")}</div>
+                    ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--navy);"><strong>Riwayat Penyakit:</strong> ${esc(r.riwayat_penyakit)}</div>` : ""}
                     <div class="record-card-actions">
                       <button class="btn btn-primary btn-sm btn-open-detail" data-id="${r.ibu_id}">Buka &amp; Monitor K1–K6</button>
                       ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn btn-wa btn-sm"><i data-lucide="message-circle"></i> Hubungi WA</a>` : ""}
@@ -1028,6 +1029,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                     <td>
                       ${r.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Menunggu</span>` : ""}
                       ${Number(r.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Aman</span>`)}
+                      ${r.riwayat_penyakit ? `<div style="font-size:0.78rem; color:var(--red); font-weight:600; margin-top:3px;">Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
                     </td>
                     <td>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1051,6 +1053,7 @@ export async function renderIbuHamilView(container, user, { initialPosyanduId = 
                     ${r.kategori_k ? `<span class="badge badge-gold">${esc(r.kategori_k)}</span>` : ""}
                     <div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">NIK: <strong>${esc(r.nik || "-")}</strong> • Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong></div>
                     <div style="font-size:0.84rem; color:var(--text-muted);">${esc(r.nama_posyandu || r.dusun || "-")} • ${r.hpht ? `UK ${r.usia_kehamilan_minggu} mg (HPL ${fmtDate(r.hpl)})` : esc(r.status_kia)}</div>
+                    ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Riwayat Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
                   </div>
                   ${Number(r.status_meninggal) === 1 ? `<span class="badge badge-red">Meninggal</span>` : (r.is_risti ? `<span class="badge badge-red">RESTI</span>` : `<span class="badge badge-green">Aman</span>`)}
                 </div>
@@ -1331,7 +1334,7 @@ export async function renderPersalinanNifasView(container, user) {
 // ============================================================================
 // D. MODAL DAFTAR KILAT (PILIHAN: IBU HAMIL ATAU BALITA SUDAH LAHIR)
 // ============================================================================
-export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil") {
+export async function openDaftarKilatModal(user, onSaved) {
   let desaList = [];
   let posyanduList = [];
   let defaultDesaId = user.desa_id || "";
@@ -1347,14 +1350,14 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
     }
   } catch {}
 
-  openModal(user.role === "kader_posyandu" ? "Bantu Pendaftaran Ibu / Balita (Kader)" : "Daftar Kilat — Ibu Hamil atau Balita", `
+  openModal(user.role === "kader_posyandu" ? "Bantu Pendaftaran Ibu Hamil (Kader)" : "Daftar Ibu Hamil Baru", `
     <form id="form-daftar-kilat" class="form-grid cols-2">
       <div class="form-group" style="grid-column:1 / -1;">
         <div class="alert alert-gold" style="margin-bottom:0;">
           <i data-lucide="heart-handshake"></i>
           <div>Pendaftaran awal khusus <strong>Ibu Hamil</strong>. Saat bayi lahir, gunakan <strong>Catat Persalinan (1-Klik)</strong> di Detail Ibu agar otomatis beralih ke <strong>Nifas (KF1–KF4)</strong> &amp; profil bayi.</div>
         </div>
-        <input type="hidden" name="tipe_daftar" id="kilat-tipe-daftar" value="hamil" />
+        <input type="hidden" name="tipe_daftar" value="hamil" />
       </div>
 
       <div class="form-group">
@@ -1384,26 +1387,11 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
           ${posyanduList.map((p) => `<option value="${p.id}" ${Number(user.posyandu_id) === Number(p.id) ? "selected" : ""}>${esc(p.nama_posyandu)} (${esc(p.dusun)})</option>`).join("")}
         </select>
       </div>
-
-      <div class="form-group kilat-hamil-only ${initialMode === "balita" ? "hidden" : ""}">
+      <div class="form-group">
         <label>HPHT (Hari Pertama Haid Terakhir)</label>
         <input name="hpht" id="kilat-hpht" type="date" class="form-control" />
         <small id="kilat-hpl" style="color:var(--navy); font-weight:600;"></small>
       </div>
-
-      <div class="form-group kilat-balita-only ${initialMode !== "balita" ? "hidden" : ""}">
-        <label>Nama Lengkap Bayi / Balita *</label>
-        <input name="nama_anak" id="kilat-nama-anak" class="form-control" placeholder="Nama lengkap anak" ${initialMode === "balita" ? "required" : ""} />
-      </div>
-      <div class="form-group kilat-balita-only ${initialMode !== "balita" ? "hidden" : ""}">
-        <label>Tanggal Lahir Balita *</label>
-        <input name="tgl_lahir_anak" id="kilat-tgl-anak" type="date" class="form-control" ${initialMode === "balita" ? "required" : ""} />
-      </div>
-      <div class="form-group kilat-balita-only ${initialMode !== "balita" ? "hidden" : ""}">
-        <label>Jenis Kelamin Anak</label>
-        <select name="jenis_kelamin_anak" class="form-control"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select>
-      </div>
-
       <div class="form-group">
         <label>Tipe Kontak (Zero-HP Ready)</label>
         <select name="tipe_kontak" class="form-control">
@@ -1417,16 +1405,24 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
         <input name="no_wa" class="form-control" inputmode="tel" placeholder="08xxxxxxxxxx" />
       </div>
       <div class="form-group">
-        <label id="kilat-nik-label">${initialMode === "balita" ? "NIK Ibu / Orang Tua (16 Digit, Wajib untuk Login) *" : "NIK Ibu (opsional, bisa menyusul)"}</label>
-        <input name="nik" id="kilat-nik" class="form-control" inputmode="numeric" maxlength="16" ${initialMode === "balita" ? 'required minlength="16" placeholder="Wajib 16 digit NIK Ibu/Orang Tua"' : 'placeholder="16 digit"'} />
-        <small id="kilat-nik-hint" class="${initialMode === "balita" ? "" : "hidden"}" style="color:var(--navy);">NIK Ibu &amp; Tanggal Lahir Ibu digunakan orang tua untuk login memantau balita.</small>
+        <label>NIK Ibu (opsional, bisa menyusul)</label>
+        <input name="nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="16 digit" />
+      </div>
+      <div class="form-group">
+        <label>Riwayat Penyakit Penyerta (opsional)</label>
+        <input name="riwayat_penyakit" class="form-control" placeholder="Contoh: Epilepsi, Hipertensi, Asma, DM" />
+      </div>
+      <div class="form-group" style="grid-column:1 / -1;">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" name="is_risti" value="1" />
+          <span>Tandai langsung sebagai <strong>Ibu Hamil RESTI (Risiko Tinggi)</strong></span>
+        </label>
       </div>
       <div style="grid-column:1 / -1;">
         <button type="submit" class="btn btn-primary btn-block">Simpan &amp; Buat Kode QR</button>
       </div>
     </form>
   `);
-
 
   const kilatDesaEl = document.getElementById("kilat-desa-id");
   if (kilatDesaEl) {
@@ -1445,7 +1441,8 @@ export async function openDaftarKilatModal(user, onSaved, initialMode = "hamil")
 
   document.getElementById("form-daftar-kilat").onsubmit = async (e) => {
     e.preventDefault();
-    const body = Object.fromEntries(new FormData(e.target).entries());
+    const fd = new FormData(e.target);
+    const body = { ...Object.fromEntries(fd.entries()), is_risti: fd.get("is_risti") ? 1 : 0 };
     try {
       const res = await apiFetch("/api/ibu", { method: "POST", body, allowOfflineQueue: true, queueLabel: `Daftar ${body.nama_lengkap}` });
       showToast(res.message || "Tersimpan!", "success");
@@ -1479,6 +1476,7 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
           ${isBidanOrAdmin && ibu.status_verifikasi === "menunggu" ? `<button id="btn-verif-ok" class="btn btn-excel btn-sm">Setujui Pengajuan</button>` : ""}
           ${user.role === "kader_posyandu" && ibu.status_verifikasi === "menunggu" ? `<span class="badge badge-gold">Preview • Menunggu Bidan</span>` : ""}
           ${!hamilAktif && Number(ibu.status_meninggal) !== 1 && ["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-mulai-hamil-baru" class="btn btn-accent btn-sm"><i data-lucide="heart-handshake"></i> ${isBidanOrAdmin ? "+ Mulai Hamil Baru" : "+ Lapor Hamil Baru"}</button>` : ""}
+          ${isBidanOrAdmin ? `<button id="btn-atur-resti" class="btn btn-danger btn-sm"><i data-lucide="shield-alert"></i> Atur RESTI &amp; Penyakit</button>` : ""}
           ${isBidanOrAdmin ? `<button id="btn-edit-profil-ibu" class="btn btn-primary btn-sm"><i data-lucide="pencil"></i> Edit Profil Ibu</button>` : ""}
           ${["super_admin", "bidan_desa", "kader_posyandu"].includes(user.role) ? `<button id="btn-edit-nik" class="btn btn-outline btn-sm"><i data-lucide="id-card"></i> Edit NIK</button>
           <button id="btn-reset-tgllahir" class="btn btn-outline btn-sm"><i data-lucide="calendar"></i> Reset Tgl Lahir</button>` : ""}
@@ -1489,9 +1487,13 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
       </div>
 
       <div class="record-card" style="margin-bottom:12px; background:var(--bg);">
-        <div><strong>NIK:</strong> ${esc(ibu.nik || "(Belum dilengkapi)")} • <strong>Tgl Lahir:</strong> ${fmtDate(ibu.tgl_lahir)}</div>
+        <div><strong>NIK:</strong> ${esc(ibu.nik || "(Belum dilengkapi)")} • <strong>Tgl Lahir:</strong> ${fmtDate(ibu.tgl_lahir)} • <strong>Gol. Darah:</strong> ${esc(ibu.gol_darah || "-")}</div>
         <div><strong>Alamat:</strong> ${esc(ibu.dusun || "-")} RT ${esc(ibu.rt || "-")}/${esc(ibu.rw || "-")} • <strong>Posyandu:</strong> ${esc(ibu.nama_posyandu || "-")}</div>
         <div><strong>Kontak:</strong> ${esc(ibu.tipe_kontak)} (${esc(ibu.no_wa || ibu.no_wa_kader || "-")}) ${ibu.nama_pemilik_wa ? `— ${esc(ibu.nama_pemilik_wa)}` : ""}</div>
+        <div style="margin-top:4px; padding-top:4px; border-top:1px dashed var(--border);">
+          <strong>Riwayat Penyakit:</strong> ${ibu.riwayat_penyakit ? `<span class="badge badge-red">${esc(ibu.riwayat_penyakit)}</span>` : `<span style="color:var(--text-muted);">Tidak ada tercatat</span>`}
+          ${ibu.riwayat_alergi ? ` • <strong>Alergi:</strong> <span class="badge badge-gold">${esc(ibu.riwayat_alergi)}</span>` : ""}
+        </div>
       </div>
 
       ${hamilAktif ? `
@@ -1648,6 +1650,11 @@ export async function openIbuDetailModal(ibuId, user, onUpdated) {
     const btnMulaiHamil = document.getElementById("btn-mulai-hamil-baru");
     if (btnMulaiHamil) {
       btnMulaiHamil.onclick = () => openLaporHamilBaruModal({ ...ibu, total_anak: anak.length }, user, () => { openIbuDetailModal(ibuId, user, onUpdated); if (onUpdated) onUpdated(); });
+    }
+
+    const btnAturResti = document.getElementById("btn-atur-resti");
+    if (btnAturResti) {
+      btnAturResti.onclick = () => openAturRestiModal(ibu, hamilAktif, ibuId, user, onUpdated);
     }
 
     const btnEditProfilIbu = document.getElementById("btn-edit-profil-ibu");
@@ -1986,6 +1993,21 @@ async function openEditIbuModal(ibu, hamilAktif, ibuId, user, onUpdated) {
         <div><label>P</label><input name="paritas" type="number" min="0" class="form-control" value="${hamilAktif?.paritas ?? 0}" /></div>
         <div><label>A</label><input name="abortus" type="number" min="0" class="form-control" value="${hamilAktif?.abortus ?? 0}" /></div>
       </div>
+      <div class="form-group"><label>Riwayat Penyakit (mis. Epilepsi, Hipertensi, Asma)</label><input name="riwayat_penyakit" class="form-control" value="${esc(ibu.riwayat_penyakit || "")}" placeholder="Kosongkan jika tidak ada" /></div>
+      <div class="form-group"><label>Riwayat Alergi (opsional)</label><input name="riwayat_alergi" class="form-control" value="${esc(ibu.riwayat_alergi || "")}" placeholder="Kosongkan jika tidak ada" /></div>
+      ${hamilAktif ? `
+        <div class="form-group">
+          <label>Status Risiko Kehamilan (RESTI)</label>
+          <select name="is_risti" class="form-control">
+            <option value="0" ${!hamilAktif.is_risti ? "selected" : ""}>Kondisi Aman</option>
+            <option value="1" ${hamilAktif.is_risti ? "selected" : ""}>RESTI (Risiko Tinggi)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Faktor / Keterangan RESTI</label>
+          <input name="faktor_risti" class="form-control" value="${esc(hamilAktif.faktor_risti || "")}" placeholder="Contoh: Epilepsi dalam pengobatan" />
+        </div>
+      ` : ""}
       <div class="form-group" style="grid-column:1 / -1;"><label>Catatan Bidan</label><input name="catatan_bidan" class="form-control" value="${esc(ibu.catatan_bidan || "")}" /></div>
       <div style="grid-column:1 / -1; display:flex; gap:8px;">
         <button type="button" id="btn-back-edit-ibu" class="btn btn-outline">Kembali</button>
@@ -2045,6 +2067,102 @@ function openTambahAnakModal(ibu, ibuId, user, onUpdated) {
     const body = { ibu_id: ibu.id, ...Object.fromEntries(new FormData(e.target).entries()) };
     try {
       const res = await apiFetch("/api/balita", { method: "POST", body });
+      showToast(res.message, "success");
+      openIbuDetailModal(ibuId, user, onUpdated);
+      if (onUpdated) onUpdated();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
+}
+
+
+function openAturRestiModal(ibu, hamilAktif, ibuId, user, onUpdated) {
+  const PRESET_PENYAKIT = [
+    "Epilepsi",
+    "Hipertensi Kronis",
+    "Diabetes Melitus",
+    "Asma",
+    "Penyakit Jantung",
+    "TBC",
+    "Anemia Berat",
+    "HIV / Sifilis / HBsAg",
+    "Riwayat SC / Operasi",
+    "Usia < 20 atau > 35 th",
+  ];
+  const currentPenyakit = String(ibu.riwayat_penyakit || "").trim();
+  const currentFaktor = String(hamilAktif?.faktor_risti || "").trim();
+
+  openModal(`Atur RESTI & Riwayat Penyakit — Ibu ${ibu.nama_lengkap}`, `
+    <div class="alert alert-gold">
+      <i data-lucide="shield-alert"></i>
+      <div>Bidan dapat menambahkan atau memperbarui <strong>Riwayat Penyakit</strong> (seperti <em>Epilepsi</em>, <em>Hipertensi</em>, <em>Asma</em>, dll.) serta menandai <strong>RESTI</strong> kapan saja tanpa tergantung pendaftaran awal. Status RESTI penyakit penyerta tidak akan terhapus otomatis oleh kunjungan ANC.</div>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <small style="font-weight:700; color:var(--navy); display:block; margin-bottom:6px;">Pilih Cepat Penyakit / Faktor Risiko (klik untuk menambahkan):</small>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        ${PRESET_PENYAKIT.map((p) => `<button type="button" class="btn btn-outline btn-sm btn-preset-resti" data-val="${esc(p)}" style="min-height:30px; padding:0 9px; font-size:0.78rem;">+ ${esc(p)}</button>`).join("")}
+      </div>
+    </div>
+
+    <form id="form-atur-resti" class="form-grid">
+      <div class="form-group">
+        <label>Riwayat Penyakit Ibu (tampil di Profil, Kohort &amp; Radar)</label>
+        <input name="riwayat_penyakit" id="resti-penyakit" class="form-control" value="${esc(currentPenyakit)}" placeholder="Contoh: Epilepsi, Hipertensi Kronis" />
+      </div>
+      <div class="form-group">
+        <label>Riwayat Alergi (opsional)</label>
+        <input name="riwayat_alergi" class="form-control" value="${esc(ibu.riwayat_alergi || "")}" placeholder="Contoh: Alergi obat tertentu" />
+      </div>
+      ${hamilAktif ? `
+        <div class="form-group">
+          <label>Status Risiko Kehamilan Aktif</label>
+          <select name="is_risti" id="resti-status" class="form-control">
+            <option value="1" ${hamilAktif.is_risti ? "selected" : ""}>RESTI — Risiko Tinggi (Masuk Radar Merah)</option>
+            <option value="0" ${!hamilAktif.is_risti ? "selected" : ""}>Kondisi Aman</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Faktor / Alasan RESTI</label>
+          <input name="faktor_risti" id="resti-faktor" class="form-control" value="${esc(currentFaktor)}" placeholder="Contoh: Penyakit penyerta Epilepsi dalam pengobatan" />
+        </div>
+      ` : `<div class="alert alert-gold" style="margin:0;">Ibu saat ini tidak sedang dalam kehamilan aktif. Riwayat penyakit tetap tersimpan di profil akun ibu untuk pemantauan jangka panjang.</div>`}
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-back-resti" class="btn btn-outline">Kembali</button>
+        <button type="submit" class="btn btn-danger" style="flex:1;"><i data-lucide="save"></i> Simpan RESTI &amp; Riwayat Penyakit</button>
+      </div>
+    </form>
+  `);
+
+  document.querySelectorAll(".btn-preset-resti").forEach((b) => {
+    b.onclick = () => {
+      const val = b.dataset.val;
+      const pEl = document.getElementById("resti-penyakit");
+      const fEl = document.getElementById("resti-faktor");
+      const sEl = document.getElementById("resti-status");
+      if (pEl) {
+        const cur = pEl.value.trim();
+        if (!cur.toLowerCase().includes(val.toLowerCase())) {
+          pEl.value = cur ? `${cur}, ${val}` : val;
+        }
+      }
+      if (fEl) {
+        const curF = fEl.value.trim();
+        if (!curF.toLowerCase().includes(val.toLowerCase())) {
+          fEl.value = curF ? `${curF}; ${val}` : `Penyakit/Risiko: ${val}`;
+        }
+      }
+      if (sEl) sEl.value = "1";
+    };
+  });
+
+  document.getElementById("btn-back-resti").onclick = () => openIbuDetailModal(ibuId, user, onUpdated);
+  document.getElementById("form-atur-resti").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { action: "update_resti", ...Object.fromEntries(new FormData(e.target).entries()) };
+    try {
+      const res = await apiFetch(`/api/ibu/${ibuId}`, { method: "PUT", body });
       showToast(res.message, "success");
       openIbuDetailModal(ibuId, user, onUpdated);
       if (onUpdated) onUpdated();

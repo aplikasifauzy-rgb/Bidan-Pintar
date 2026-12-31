@@ -271,6 +271,7 @@ export async function renderAkunIbuView(container, user, { initialPosyanduId = "
                         NIK: <strong>${esc(r.nik || "Belum diisi")}</strong> • Tgl Lahir: <strong>${fmtDate(r.tgl_lahir)}</strong> • ${esc(r.nama_posyandu || r.dusun || "-")}
                       </div>
                       ${hasActiveHamil ? `<div style="font-size:0.82rem; color:var(--navy); margin-top:2px;">Hamil aktif: <strong>${esc(r.kategori_k || "K1")}</strong> (UK ${r.usia_kehamilan_minggu} mg • HPL ${fmtDate(r.hpl)})</div>` : ""}
+                      ${r.riwayat_penyakit ? `<div style="font-size:0.82rem; color:var(--red); font-weight:600; margin-top:2px;">Riwayat Penyakit: ${esc(r.riwayat_penyakit)}</div>` : ""}
                     </div>
                   </div>
                   <div class="record-card-actions">

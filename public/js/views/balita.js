@@ -2,7 +2,6 @@ import { apiFetch, loadPosyanduCache, savePosyanduCache } from "../api.js";
 import { exportSingleSheetExcel } from "../excel.js";
 import { openQrScannerModal } from "../qr.js";
 import { buildWaLink, closeModal, debounce, esc, fmtDate, openModal, refreshIcons, showToast, todayISO } from "../utils.js";
-import { openDaftarKilatModal } from "./bidan.js";
 import { openMasterImunisasiModal } from "./master_imunisasi.js";
 
 const VAKSIN_SCHEDULE_KEY = "sb_jadwal_vaksin_last";
@@ -253,7 +252,7 @@ export async function renderBalitaView(container, user, { initialPosyanduId = ""
               </div>
               <div class="record-card-actions">
                 ${!isDead ? `<button class="btn btn-primary btn-sm btn-anak-imun" data-id="${b.id}"><i data-lucide="syringe"></i> Imunisasi (Klaim / WA)</button>` : ""}
-                ${canManageMaster ? `<button class="btn btn-outline btn-sm btn-anak-edit" data-id="${b.id}"><i data-lucide="pencil"></i> Edit Profil Balita</button>` : ""}
+                ${(canManageMaster || user.role === "kader_posyandu") ? `<button class="btn btn-outline btn-sm btn-anak-edit" data-id="${b.id}"><i data-lucide="pencil"></i> Edit Profil Balita</button>` : ""}
                 ${!isDead && canManageMaster ? `<button class="btn btn-outline btn-sm btn-anak-meninggal" data-id="${b.id}" data-nama="${esc(b.nama_anak)}">Catat Meninggal</button>` : ""}
                 ${canManageMaster ? `<button class="btn btn-danger btn-sm btn-anak-hapus" data-id="${b.id}" data-nama="${esc(b.nama_anak)}" data-usia="${b.usia_bulan}"><i data-lucide="trash-2"></i> Hapus</button>` : ""}
               </div>

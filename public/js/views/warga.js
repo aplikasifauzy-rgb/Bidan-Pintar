@@ -43,7 +43,7 @@ export async function renderWargaView(container) {
             <span class="badge badge-gold">${esc(ibu.kode_qr)} • Desa ${esc(ibu.nama_desa)}</span>
             <h2 style="margin:8px 0 4px; color:#fff;">Buku KIA Digital — Ibu ${esc(ibu.nama_lengkap)}</h2>
             <div style="opacity:0.88; font-size:0.88rem;">
-              ${esc(ibu.nama_posyandu || ibu.dusun || "-")} • Gol. Darah: <strong>${esc(ibu.gol_darah || "-")}</strong>
+              ${esc(ibu.nama_posyandu || ibu.dusun || "-")} • Gol. Darah: <strong>${esc(ibu.gol_darah || "-")}</strong>${ibu.riwayat_penyakit ? ` • Riwayat Penyakit: <strong>${esc(ibu.riwayat_penyakit)}</strong>` : ""}
             </div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
